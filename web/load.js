@@ -50,11 +50,14 @@ export function loadHeight(e, weight) {
   return ART + (say ? SAY : 0)
 }
 
-/** 从 fromWeight 起横着拖了 dx（总距离，不是这一下的增量）后的重量，每 22px 一档。 */
-export function dragWeight(e, fromWeight, dx) {
+/** 配重片是竖着摞的，插销往下拖更重；横着的杠铃和哑铃左右拖。 */
+export const dragsDown = e => loadKind(e) === 'stack'
+
+/** 从 fromWeight 起顺着方向拖了 far（总距离，不是这一下的增量）后的重量：竖着每 14px 一档，横着每 22px 一档。 */
+export function dragWeight(e, fromWeight, far) {
   const from = good(fromWeight), kind = loadKind(e); if (!kind) return fromWeight
   let w = from
-  for (let n = Math.min(80, Math.floor(Math.abs(dx) / 22) || 0); n > 0; n--) w = notch(e, w, dx > 0)
+  for (let n = Math.min(80, Math.floor(Math.abs(far) / (kind === 'stack' ? 14 : 22)) || 0); n > 0; n--) w = notch(e, w, far > 0)
   return clamp(w, Math.min(kind === 'bar' ? BAR : 0, from), MOST)
 }
 
