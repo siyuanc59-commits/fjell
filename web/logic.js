@@ -285,7 +285,7 @@ export function dayPlan(date, state, lib, now = today()) {
     }
     return r
   })
-  return { title: base.title, items, easy, back, rest: !items.length }
+  return { title: base.title, items, easy, back, green, rest: !items.length }
 }
 
 // ---------- 下次用多重 ----------
@@ -307,7 +307,7 @@ const least = sets => Math.min(...sets.map(s => s.r))
 /**
  * 下次该用多重、做几次，全从做过的记录里推出来。id 是动作编号，或者 lib 里的那个对象。
  * 每组都做满才往上走；一档太大就先多做几下；同一个重量两次都没长进，就退一步再来。
- * when 可以是日期，或 {date, now, target, sets}：target、sets 是当天卡片上写的，不给就照每周安排、再照动作自己的。
+ * when 可以是日期，或 {date, now, target, sets, hold}：hold 是这次先不加；target、sets 是当天卡片上写的，不给就照每周安排、再照动作自己的。
  * date 当天的记录不算在内，练到一半数字不会变。weight 是 null 就是不用记重量。
  * why：first 头一回、keep 照旧、up 加重、more 多做几下、trade 换重一档先少做几下、drop 退一步、again 回到原来的重量、back 停练回来、easy 减量周、hard 上次觉得吃力所以不加。
  */
@@ -324,7 +324,7 @@ export function suggest(id, state, when = {}) {
     : { weight: null, target: goal, why: 'keep' }
   // 上次练完说吃力（减量周里说的也算）：这次先不加，照上次真正做到的来，不会比平常练的更重。
   const last = ex.weighted ? kg[kg.length - 1] : all[all.length - 1]
-  if (last && (last.hard || ever[ever.length - 1].hard) && (['up', 'more', 'trade', 'again'].includes(r.why) || r.weight > r.now + .01)) {
+  if (last && (o.hold || last.hard || ever[ever.length - 1].hard) && (['up', 'more', 'trade', 'again'].includes(r.why) || r.weight > r.now + .01)) {
     const did = r.did > 0 ? r.did : least(last.sets)
     return { weight: r.why === 'again' ? Math.min(r.soft, r.weight) : r.now ?? r.weight, target: r.why === 'again' ? goal : r.why === 'more' || r.why === 'trade' ? did : Math.min(goal, did), why: 'hard' }
   }
