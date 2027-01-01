@@ -1,6 +1,7 @@
 import {drawPose,loopTime,loopAlpha} from './pose.js';
 import {week,dayPlan,suggest,notch,swaps as swapIds,warmup} from './logic.js';
 import {change,lead,kinder,akin,needsGym,warmsUp,minutes,ramps,rampHint,eased,light,lift,drill,JOINT} from './ways.js';
+import {cleanOrder,dragged as reorder,forgetCardio,arrange,ownDay} from './habit.js';
 import {loadVista,vista,drawVista} from './vista.js';
 import {loadKind,loadHeight,drawLoad,dragWeight,dragsDown} from './load.js';
 import {bodySVG,bodyColors,bodyHit} from './body.js';
@@ -29,9 +30,9 @@ function clean(x){
   const ok=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&iso(day(d))===d,has=i=>i&&typeof i==='object'&&Object.hasOwn(lib,i.ex),arr=a=>Array.isArray(a)?a:[],str=(s,n)=>String(s??'').slice(0,n),obj=o=>Object.entries(o&&typeof o==='object'?o:{}).filter(e=>ok(e[0]));
   const base=i=>({uid:/^[\w~-]{1,40}$/.test(i.uid)?i.uid:uid(),ex:i.ex,target:int(i.target,1,5000,lib[i.ex].target),rest:int(i.rest,0,600,60),note:str(i.note,80),...(i.easy?{easy:true}:{}),...(i.need?{need:int(i.need,1,20,1)}:{})});
   const plan=l=>arr(l).filter(has).slice(0,40).map(i=>({...base(i),sets:int(i.sets,1,20,3)}));
-  const did=l=>arr(l).filter(has).slice(0,60).map(i=>({...base(i),warm:arr(i.warm).filter(n=>n>=0&&n<5),sets:arr(i.sets).slice(0,20).filter(Boolean).map(s=>({w:s.w==null?null:num(s.w,0,500,0),r:int(s.r,0,5000,0),done:!!s.done}))})).filter(i=>i.sets.length);
+  const did=l=>arr(l).filter(has).slice(0,60).map(i=>({...base(i),warm:arr(i.warm).filter(n=>n>=0&&n<5),...(i.ask>0?{ask:num(i.ask,0,500,0)}:{}),sets:arr(i.sets).slice(0,20).filter(Boolean).map(s=>({w:s.w==null?null:num(s.w,0,500,0),r:int(s.r,0,5000,0),done:!!s.done}))})).filter(i=>i.sets.length);
   const d1=v=>({title:str(v.title,40),items:plan(v.items)});
-  const s={start:ok(x?.start)?x.start:today(),bells:!!x?.bells,front:!!x?.front,logs:{},days:{},skip:{},weights:{},aches:arr(x?.aches).filter(a=>a&&ok(a.date)).slice(-200).map(a=>({date:a.date,ex:Object.hasOwn(lib,a.ex)?a.ex:'',at:arr(a.at).filter(j=>JOINT[j])}))};
+  const s={start:ok(x?.start)?x.start:today(),bells:!!x?.bells,front:!!x?.front,order:cleanOrder(x?.order,lib),logs:{},days:{},skip:{},weights:{},aches:arr(x?.aches).filter(a=>a&&ok(a.date)).slice(-200).map(a=>({date:a.date,ex:Object.hasOwn(lib,a.ex)?a.ex:'',at:arr(a.at).filter(j=>JOINT[j])}))};
   for(const[d,l]of obj(x?.logs)){const it=did(l?.items);if(it.length)s.logs[d]={title:str(l.title,40),items:it,done:!!l.done,easy:!!l.easy,part:!!l.part,at:num(l.at,0,4e12,day(d).getTime()+648e5),min:int(l.min,1,600,30)}}
   for(const[d,l]of obj(x?.days))if(l)s.days[d]={...d1(l),...(['light','short','home'].includes(l.mode)&&l.origin?{mode:l.mode,origin:d1(l.origin)}:{})};
   for(const[d,v]of obj(x?.skip))if(v)s.skip[d]=1;for(const[d,v]of obj(x?.weights)){const w=num(v,30,250,0);if(w)s.weights[d]=w}
@@ -41,7 +42,7 @@ function clean(x){
 
 // ---------- 今天练什么 ----------
 const mode=()=>st.cur?.date;const low=d=>{const p=dayPlan(d,st,lib);return p.easy||p.back};
-function plan(d){const p=dayPlan(d,st,lib),o=st.days[d];if(o)return{...p,...o,origin:o.origin,rest:!o.items.length};return{...p,items:lead(p.items.map((x,i)=>({...x,uid:`t${dow(d)}-${i}`})),lib,st.front)}}
+function plan(d){const p=dayPlan(d,st,lib),o=st.days[d];if(o)return{...p,...o,origin:o.origin,rest:!o.items.length};return{...p,items:arrange(lead(p.items.map((x,i)=>({...x,uid:`t${dow(d)}-${i}`})),lib,st.front),st.order,lib,ownDay(st,dow(d)))}}
 const canEdit=d=>d>=today()&&!st.logs[d]&&!(st.cur?.date===d);
 const edit=(d,f)=>{const p=plan(d),o=st.days[d];const n={title:p.title,items:p.items.map(x=>({...x})),...(o?.mode?{mode:o.mode,origin:o.origin}:{})};if(p.rest)n.title='自己排的';f(n);st.days[d]=n;save()};
 const status=d=>st.logs[d]?'done':st.cur?.date===d?'active':st.skip[d]?'off':d<st.start?'before':plan(d).rest?'rest':d<today()?'missed':'planned';
@@ -189,10 +190,10 @@ function settle(){const c=st.cur;if(c&&c.date<today()){if(doneN(c))close1();else
 function close1(){shelfX=null;const c=st.cur,o=st.logs[c.date],items=c.items.filter(i=>i.sets.some(s=>s.done)),d=items.map(i=>({ex:i.ex,sets:i.sets.filter(s=>s.done).length,target:i.sets.find(s=>s.done).r,rest:i.rest}));st.logs[c.date]={title:o?.title||c.title,items:[...(o?.items||[]),...items],done:true,part:!!o?.part||doneN(c)<total(c),easy:o?.easy??c.easy,at:c.last||Date.now(),min:(o?.min||0)+Math.max(1,minutes(d,lib))};delete st.cur;save()}
 /** 整套训练也按当天的规矩来：头两周换成好上手的，减量周减组。 */
 const gentle=(items,d)=>{const p=dayPlan(d,{...st,plan:{...st.plan,[dow(d)]:{title:'',items}}},lib).items;return p.length?p.map(i=>({...i,note:i.note||''})):items};
-function begin(title,items,i=0,flow=false){const d=today(),p=plan(d);st.cur={date:d,title,easy:p.easy&&!flow,t0:Date.now(),last:Date.now(),hot:false,run:null,items:items.map(x=>{const g=due(x,d);return{uid:x.uid||uid(),ex:x.ex,target:x.target,rest:x.rest,note:x.note||'',...(x.easy?{easy:true}:{}),need:setsN(x,d),warm:[],sets:Array.from({length:setsN(x,d)},()=>({w:g.w,r:g.r,done:false}))}})};const c=st.cur;c.lead=!st.logs[d]&&warmsUp(c.items.slice(i),lib);c.i=c.lead?-1:i;c.first=i;save();views=[];push({t:'work'});awake()}
+function begin(title,items,i=0,flow=false){const d=today(),p=plan(d);st.cur={date:d,title,easy:p.easy&&!flow,t0:Date.now(),last:Date.now(),hot:false,run:null,items:items.map(x=>{const g=due(x,d);return{uid:x.uid||uid(),ex:x.ex,target:x.target,rest:x.rest,note:x.note||'',...(x.easy?{easy:true}:{}),need:setsN(x,d),warm:[],...(g.w>0?{ask:g.w}:{}),sets:Array.from({length:setsN(x,d)},()=>({w:g.w,r:g.r,done:false}))}})};const c=st.cur;c.lead=!st.logs[d]&&warmsUp(c.items.slice(i),lib);c.i=c.lead?-1:i;c.first=i;save();views=[];push({t:'work'});awake()}
 /** 改这一组，后面还没做的跟着改。 */
 function setVal(f,v){const it=st.cur.items[st.cur.i],k=cur(it),o=it.sets[k][f];it.sets[k][f]=v;if(held==null)for(let j=k+1;j<it.sets.length;j++)if(!it.sets[j].done&&it.sets[j][f]===o)it.sets[j][f]=v;save();again()}
-function fresh(c,id,n,o){const e=lib[id],g=due({ex:id,target:e.target,sets:e.sets},today());return{uid:uid(),ex:id,target:e.target,rest:e.rest,note:'',warm:[],sets:Array.from({length:e.metric===lib[o]?.metric&&e.metric!=='minutes'?n:e.sets},()=>({w:g.w,r:g.r,done:false}))}}
+function fresh(c,id,n,o){const e=lib[id],g=due({ex:id,target:e.target,sets:e.sets},today());return{uid:uid(),ex:id,target:e.target,rest:e.rest,note:'',warm:[],...(g.w>0?{ask:g.w}:{}),sets:Array.from({length:e.metric===lib[o]?.metric&&e.metric!=='minutes'?n:e.sets},()=>({w:g.w,r:g.r,done:false}))}}
 function swapNow(id){const c=st.cur,o=c.items[c.i],d=o.sets.filter(s=>s.done),n=fresh(c,id,Math.max(1,o.sets.length-d.length),o.ex);c.run=null;held=null;if(d.length){o.sets=d;c.items.splice(++c.i,0,n)}else c.items[c.i]=n;save()}
 const swapPlan=(d,u,id)=>edit(d,p=>{const i=p.items.findIndex(x=>x.uid===u);if(i<0)return;const o=p.items[i],a=lib[o.ex],b=lib[id];p.items[i]={uid:uid(),ex:id,sets:a.metric===b.metric&&a.metric!=='minutes'?o.sets:b.sets,target:b.target,rest:b.rest,note:'',...(o.easy?{easy:true}:{})}});
 const alts=(l,a)=>`<div class="col">${l.map(e=>row(e.id,[e.gear],a+e.id,ic('swap'))).join('')}</div>`;
@@ -218,7 +219,7 @@ const A={
    if(!p.rest)h+=way('今天歇着','发烧、浑身没劲就好好歇着；胸口闷先去看医生','skip')}
   open(`<h1 style="padding-bottom:16px">${p.rest?'今天想动一动':'换个练法'}</h1><div class="col">${h}</div><button class="quiet" style="margin-top:10px" data-a="shelf">挑一套别的</button>`)},
  mode(m){const d=today(),p=plan(d);sheetOff();const o=p.origin||{title:p.title,items:p.items};m=m===p.mode?'':m;st.days[d]=change(p,m,lib,{low:low(d),bells:st.bells,sore:sores(d)});if(!m)st.days[d]={title:o.title,items:o.items};save();render(true)},bells(){st.bells=!st.bells;if(plan(today()).mode==='home'){const p=plan(today());st.days[today()]=change(p,'home',lib,{low:low(today()),bells:st.bells,sore:sores(today())})}save();A.ways();render()},
- front(){st.front=!st.front;const d=today(),o=st.days[d];if(o)o.items=lead(o.items,lib,st.front);save();sheetOff();render(true)},
+ front(){st.front=!st.front;st.order=forgetCardio(st.order,lib);const d=today(),o=st.days[d];if(o)o.items=lead(o.items,lib,st.front);save();sheetOff();render(true)},
  trade(x){const d=today(),a=plan(d),b=plan(x),k=p=>({title:p.title,items:p.items.map(i=>({...i,uid:uid()}))});sheetOff();st.days[d]=k(b);if(x>d)st.days[x]=k(a);delete st.skip[d];save();render(true)},
  skip(){sheetOff();undoable('好好歇着',()=>{st.skip[today()]=1;save()});render(true)},unskip(){delete st.skip[today()];save();render(true);A.ways()},shelf(){sheetOff();sets=true;tab='lib';render(true)},
  // 编排
@@ -288,7 +289,7 @@ document.addEventListener('pointerdown',ev=>{const h=ev.target.closest('.paper .
   const mv=e=>{const dy=e.clientY+scrollY-y0,dx=e.clientX-x0;const r=b.getBoundingClientRect(),hit=(q,m=0)=>e.clientX>q.left-m&&e.clientX<q.right+m&&e.clientY>q.top-m&&e.clientY<q.bottom+m;bin=hit(r,8);over=[...document.querySelectorAll('.wk button')].find(c=>hit(c.getBoundingClientRect(),2));if(over&&(!canEdit(over.dataset.day)||over.dataset.day===sel))over=null;
     document.querySelectorAll('.wk button').forEach(c=>c.classList.toggle('hit',c===over));b.classList.toggle('hit',bin);b.lastChild.textContent=bin?'松手删除':'拖到这里删除';card.style.transform=`translate(${dx}px,${dy}px) rotate(${Math.max(-4,Math.min(4,dx/30))}deg) scale(${over||bin?.6:1.03})`;
     to=over||bin?from:Math.max(0,Math.min(all.length-1,from+Math.round(dy/108)));all.forEach((c,i)=>{if(c!==card)c.style.transform=i>from&&i<=to?'translateY(-108px)':i<from&&i>=to?'translateY(108px)':''});if(!over&&!bin){if(e.clientY<90)scrollBy(0,-8);else if(e.clientY>innerHeight-70)scrollBy(0,8)}};
-  const up=e=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);b.remove();dragged=Date.now();if(e.type==='pointerup'){const d=over?.dataset.day;if(bin)undoable('拿掉了',()=>edit(sel,p=>p.items=p.items.filter(i=>i.uid!==u)));else if(d){const it=plan(sel).items.find(i=>i.uid===u);undoable(`挪到${cn(d)}了`,()=>{edit(sel,p=>p.items=p.items.filter(i=>i.uid!==u));edit(d,p=>p.items.push({...it,uid:uid()}))})}else if(to!==from)edit(sel,p=>{const[x]=p.items.splice(from,1);p.items.splice(to,0,x)})}again()};
+  const up=e=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);b.remove();dragged=Date.now();if(e.type==='pointerup'){const d=over?.dataset.day;if(bin)undoable('拿掉了',()=>edit(sel,p=>p.items=p.items.filter(i=>i.uid!==u)));else if(d){const it=plan(sel).items.find(i=>i.uid===u);undoable(`挪到${cn(d)}了`,()=>{edit(sel,p=>p.items=p.items.filter(i=>i.uid!==u));edit(d,p=>p.items.push({...it,uid:uid()}))})}else if(to!==from)edit(sel,p=>{st.order=reorder(st.order,p.items,from,to,sel);const[x]=p.items.splice(from,1);p.items.splice(to,0,x)})}again()};
   h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)});
 
 let TPL;

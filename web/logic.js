@@ -1,7 +1,8 @@
 // 训练逻辑，照安卓版 Model.kt、Ways.kt、Coach.kt、Plans.kt 搬过来。只算，不碰界面和存储。
 //
-// state = { start:'YYYY-MM-DD', plan?:{1..7:{title,items}}, logs:{ date:{ items:[{ex, sets:[{w,r,done}], target?, need?, easy?}], feel?, done, easy? } } }
+// state = { start:'YYYY-MM-DD', plan?:{1..7:{title,items}}, logs:{ date:{ items:[{ex, sets:[{w,r,done}], target?, need?, easy?, ask?}], feel?, done, easy? } } }
 // 日期都是本地的 'YYYY-MM-DD'。sets 里要留着没做的组（done:false），才看得出原定几组；或者另外写 need。
+// ask 是开练时建议的重量，看得出是不是自己调回去了。
 // target 是那天计划的次数，easy 是那天是不是减量周，写在动作上就是那天特意练得轻；不写也行，会自己推。
 
 // ---------- 日期 ----------
@@ -191,7 +192,7 @@ class Past {
         // 同一天同一个动作有两张卡的，只认头一张；多出来的不算进度。
         // 用重量的动作只留下一组的，多半是中途停了或换走了，不当作做满；计划里本来就只有一组的除外。
         const floor = META[i.ex]?.weighted && own.find(x => x.ex === i.ex)?.sets !== 1 ? 2 : 0
-        if (done.length && !seen.has(i.ex)) seen.set(i.ex, { sets: done, need: Math.max(all.length, i.need || 0, floor), base: i.target, light: !!i.easy })
+        if (done.length && !seen.has(i.ex)) seen.set(i.ex, { sets: done, need: Math.max(all.length, i.need || 0, floor), base: i.target, light: !!i.easy, ask: +i.ask || 0 })
       }
       if (!seen.size) continue
       this.days.push(k); got.set(k, seen)
@@ -300,6 +301,19 @@ const climb = (e, w) => { if (maxed(e, w)) return w; const u = notch(e, w, true)
 const gentle = (e, w, up) => e.equip === '杠铃' || PLATED.has(e.id) || up <= w * 1.12
 /** 停得越久退得越多。 */
 const ease = (idle, since) => idle > 56 ? .65 : idle > 28 ? .8 : idle > GAP ? .9 : since > 28 ? .9 : 1
+/** 练同一块、器材也一样的几组动作；没练过的参考练过的起步。杠铃深蹲、硬拉和只记片重的不参考。从 exercises.json 摘出来的。 */
+export const PEERS = ['pull_through glute_kickback', 'seated_row cable_row_standing lat_pulldown kneeling_pulldown straight_arm', 'db_row incline_row',
+  'pallof woodchop', 'pushdown overhead_ext', 'db_bench incline_press', 'hammer_curl incline_curl'].map(x => x.split(' '))
+/** 没练过的动作从多重开始：看同类动作近两个月用的重量是起步的几倍，取最小的，再往轻里放。 */
+function guess(e, p, k, easy) {
+  const start = START[e.id] ?? 0, near = []
+  for (const x of start > 0 ? PEERS.find(g => g.includes(e.id)) || [] : []) {
+    const s = x === e.id ? null : p.of(x, k).filter(s => !s.easy && k - s.day <= 60 && s.sets.some(z => z.w > 0)).pop()
+    if (s) near.push(bulkOf(s.sets.filter(z => z.w > 0)).w / START[x] * ease(p.idle(p.lifted, s.day, k), k - s.day))
+  }
+  const q = Math.min(2, ...near)
+  return !near.length || q === 1 || easy && q > 1 ? start : q < 1 ? Math.min(start, under(e, start * q)) : Math.max(start, under(e, start * q * .8))
+}
 /** 组数最多的那个重量，一样多就取先出现的。 */
 function bulkOf(sets) { const m = new Map(); for (const s of sets) m.set(s.w, (m.get(s.w) || 0) + 1); let b = null; for (const [w, n] of m) if (!b || n > b.n) b = { w, n }; return b }
 const least = sets => Math.min(...sets.map(s => s.r))
@@ -363,7 +377,7 @@ function swing(e, goal, sets, k, p, all, easy) {
 
 function lift(e, goal, k, p, all, easy, on) {
   const start = START[e.id] ?? 0
-  if (!all.length) return { weight: start, target: goal, why: 'first' }
+  if (!all.length) return { weight: guess(e, p, k, easy), target: goal, why: 'first' }
   const meters = metricOf(e) === 'meters', inc = meters ? 5 : goal >= 10 ? 2 : 1
   const cap = Math.floor((goal * 3 + 1) / 2), low = Math.ceil(goal * .6), half = Math.floor((goal + 1) / 2)
   /** 到 b 那天，这个动作隔了多久没碰；减量周里练的也算碰过。 */
@@ -375,8 +389,10 @@ function lift(e, goal, k, p, all, easy, on) {
   // now、did 是上次真正练的重量和次数，peak、had 是停练以前的，回去时走得快一些。
   let w = start, r = goal, why = 'keep', now = 0, did = goal, peak = 0, had = goal
   let light = false, soft = 0, stuck = null, tries = 0, wall = 0, more = 0, prev = 0, cliff = 0
+  // 建议加重，却自己调回原来的重量：no 是连着几次，held 是已经停着不提了几次。
+  let no = 0, held = 0
   for (const s of all) {
-    const done = s.sets, rest = prev === 0 ? 1 : ease(p.idle(p.lifted, prev, s.day), since(s.day)); prev = s.day
+    const old = now, done = s.sets, rest = prev === 0 ? 1 : ease(p.idle(p.lifted, prev, s.day), since(s.day)); prev = s.day
     // 次数差得远的练法（比如 5×5 和 4×8）折成这边的重量再看。
     const far = metricOf(e) === 'reps' && Math.abs((s.base || goal) - goal) > 2
     // 试重时一路往上加的轻组不算，看最后站住的那个重量。
@@ -405,6 +421,8 @@ function lift(e, goal, k, p, all, easy, on) {
     }
     const end = done[done.length - 1], tail = at[at.length - 1].r
     const met = Math.abs(top - w) < .01 && m >= r, full = s.whole && m >= goal && end.w === top && at.length >= Math.min(2, s.need); now = top; did = m
+    if (rest < 1 || old > 0 && Math.abs(top - old) > .01) no = held = 0
+    else if (full && s.ask > top + .01) no++
     if (full) {
       // 刚退下来的，先回到没做成的那个重量，别一步跨过去。
       stuck = null; const up = top < cliff - .01 && !maxed(e, top) ? notch(e, top, true) : climb(e, top)
@@ -420,6 +438,10 @@ function lift(e, goal, k, p, all, easy, on) {
           const can = fit(top, m, up), most = up === wall ? Math.min(goal * 2, cap + more) : cap
           if (can >= low || m >= most) { w = up; r = clamp(can, half, goal); why = r < goal ? 'trade' : 'up' } else { w = top; r = Math.min(m + inc, most); why = 'more' }
         }
+      }
+      // 连着两次都没往上走，就先停在这儿，隔三次再提。
+      if (no >= 2 && w > top + .01) {
+        if (held < 3) { held++; w = top; r = meters || gentle(e, top, up) ? goal : Math.min(m, cap); why = 'keep' } else { no = 1; held = 0 }
       }
     } else {
       // 做满了但不是一口气在这个重量上做完的：还用它，一次次加上来的次数留着。
