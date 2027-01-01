@@ -101,7 +101,7 @@ function say(p,d){const e=epoch(d),l=st.logs[d],c=st.cur;
   const m=mins(p.items,d);if(p.mode)return({light:'今天轻轻练',short:'今天短一点',home:'今天在家练'})[p.mode]+`，约 ${m} 分钟`;if(p.easy)return'减量周，轻轻松松练';if(p.back)return'这周先轻一点，慢慢找回来';
   if(!Object.keys(st.logs).length)return`第一天，从轻松的开始，约 ${m} 分钟`;return pick1(e,`慢慢来，大约 ${m} 分钟`,`出门就赢了一半，约 ${m} 分钟`,`给自己留 ${m} 分钟`,`今天稳稳练 ${m} 分钟`,`不赶时间，练 ${m} 分钟就好`)}
 /** 该歇一歇的时候，首页那句话换成原因。已经放轻、减量、歇着的日子不提。 */
-const hint=(p,d)=>st.logs[d]||st.cur||st.skip[d]||p.rest||p.mode||p.easy||p.back?null:nudge(st,d,lib);
+const hint=(p,d)=>st.logs[d]||st.cur||st.skip[d]||p.rest||p.mode||p.easy||p.back?null:nudge(st,d,lib,{new:true,steady:false}[st.about?.level]);
 const T={
  today(){const d=today(),p=plan(d),l=st.logs[d],c=st.cur,tip=hint(p,d),title=l?.title||c?.title||p.title,k=l||p.rest?1:c?.16+.84*doneN(c||{items:[]})/Math.max(1,total(c||{items:[]})):.16;
   const a=l?btn('看今天的明信片','card:'+d,'m big')+btn('拉伸三分钟','combo!:cool','b'):c?btn(doneN(c)?'继续训练':'开始训练','resume','m big','play'):st.skip[d]?btn('还是练一会儿','unskip','b'):p.rest?btn('舒展十分钟','combo!:stretch_full','m big')+btn('换个练法','ways','b'):btn('开始训练','start:0','m big','play')+btn('换个练法','ways','b');
