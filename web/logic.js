@@ -178,11 +178,21 @@ const near = (e, w) => { const a = under(e, w), b = notch(e, a, true); return b 
 
 // ---------- 练过的 ----------
 
-const planOf = (state, dow) => state.plan?.[dow] || TEMPLATE[dow]
+/** 一周想练几天：星期几 -> 用自带计划的哪一天，没写的那天休息。每天都想练的、没答的照旧。 */
+const SPREAD = { few: { 1: 1, 3: 2, 5: 5 }, most: { 1: 1, 2: 2, 4: 4, 5: 5 } }
+const same = (a, b) => a.length === b.length && a.every((x, i) => x.ex === b[i].ex && x.sets === b[i].sets && x.target === b[i].target)
+/** 自带计划的某一天。一周四五天、只喜欢有氧不选力量的，周四换成间歇，挪到周三，免得挨着练腿。 */
+export function stockDay(state, dow) {
+  const a = state.about, likes = a?.likes || []
+  const week = a?.days === 'most' && likes.includes('cardio') && !likes.includes('strength') ? { 1: 1, 2: 2, 3: 3, 5: 5 } : SPREAD[a?.days]
+  return week ? TEMPLATE[week[dow] || 7] : TEMPLATE[dow]
+}
+/** 自己改过、固定过的那天用自己的；没动过的跟着答案走。 */
+export const planOf = (state, dow) => { const p = state.plan?.[dow]; return p && (p.fixed || !same(p.items || [], TEMPLATE[dow].items)) ? p : stockDay(state, dow) }
 
 class Past {
   constructor(state) {
-    this.start = num(state.start || today())
+    this.start = num(state.start || today()); this.level = state.about?.level || ''
     this.logs = new Map(Object.entries(state.logs || {}).map(([k, l]) => [num(k), l]).sort((a, b) => a[0] - b[0]))
     this.days = []; this.lifted = []; const solid = []; const got = new Map()
     for (const [k, log] of this.logs) {
@@ -243,9 +253,9 @@ class Past {
   }
   /** 杠铃动作还在用替代动作过渡：从真正开始练的那天数起两周，而且替代动作做过两次。 */
   easing(ex, k, now) {
-    const sub = EASE[ex]?.[0]; if (!sub) return false
+    const sub = EASE[ex]?.[0]; if (!sub || this.level === 'steady') return false
     const first = this.days.find(x => x >= this.start) ?? Math.max(this.start, now)
-    if (k < first + EASE_WEEKS * 7) return true
+    if (k < first + (this.level === 'new' ? 4 : EASE_WEEKS) * 7) return true
     return this.of(ex, k).length + this.of(sub, k).length + this.ahead(k, now) < 2
   }
 }
@@ -265,8 +275,8 @@ export function dayPlan(date, state, lib, now = today()) {
   const k = num(date), n = num(now), p = new Past(state)
   if (k < p.start) return { title: '未开始', items: [], easy: false, back: false, rest: true }
   const base = planOf(state, dowOf(k)), easy = p.easy(k, n), back = p.back(k, n), low = easy || back
-  // 头一回开始练的前七天：每个力量动作少一组，让身体先认认路。
-  const green = !low && k < (p.days[0] ?? Math.max(p.start, n)) + 7
+  // 头一回开始练的前七天：每个力量动作少一组，让身体先认认路。说自己刚开始的延到两周，一直在练的不用。
+  const green = !low && p.level !== 'steady' && k < (p.days[0] ?? Math.max(p.start, n)) + (p.level === 'new' ? 14 : 7)
   const items = (base.items || []).map(t => {
     const dose = green && isLift(lib[t.ex]) ? Math.max(-1, Math.min(0, 2 - t.sets)) : 0
     let r = { ex: t.ex, sets: t.sets + dose, target: t.target, rest: t.rest ?? 0, note: t.note || '' }
@@ -336,6 +346,8 @@ export function suggest(id, state, when = {}) {
     : ex.weighted ? lift(ex, goal, n, p, kg, easy, ever.map(s => s.day))
     : grows(ex, goal) ? hold(ex, goal, n, p, all, easy)
     : { weight: null, target: goal, why: 'keep' }
+  // 刚开始练的、或者会压到要小心的地方的，头一回从八折起步；之后照常加。
+  if (r.why === 'first' && r.weight > 0 && (p.level === 'new' || (ex.load || []).some(j => state.about?.care?.includes(j)))) r.weight = Math.min(r.weight, under(ex, r.weight * .8))
   // 上次练完说吃力（减量周里说的也算）：这次先不加，照上次真正做到的来，不会比平常练的更重。
   const last = ex.weighted ? kg[kg.length - 1] : all[all.length - 1]
   if (last && (o.hold || last.hard || ever[ever.length - 1].hard) && (['up', 'more', 'trade', 'again'].includes(r.why) || r.weight > r.now + .01)) {
