@@ -68,23 +68,23 @@ const cssColor = (() => { const seen = new Map(); return s => {
 
 // ---------- 调色板 ----------
 
-/** 一种天色。stops 是天空四个颜色的位置；ridge 由远到近五层。 */
-const pal = (sky, stops, orb, glow, halo, haloA, ridge, face, lit, mist, snow, snowD, wall, lamp) =>
-  ({ sky: sky.map(hex), stops, orb: hex(orb), glow: hex(glow), halo, haloA, ridge: ridge.map(hex), face: hex(face), lit: hex(lit), mist: hex(mist), snow: hex(snow), snowD: hex(snowD), wall: hex(wall), lamp });
+/** 一种天色。sky 是从上到下四条色带；ridge 由远到近五层。 */
+const pal = (sky, orb, glow, ridge, face, lit, mist, snow, snowD, wall, lamp) =>
+  ({ sky: sky.map(hex), orb: hex(orb), glow: hex(glow), ridge: ridge.map(hex), face: hex(face), lit: hex(lit), mist: hex(mist), snow: hex(snow), snowD: hex(snowD), wall: hex(wall), lamp });
 const P = {
-  dawn: pal([0x2C4064, 0x4E6089, 0xAE95AB, 0xF5CFB8], [0, .33, .475, .585], 0xFFE9D0, 0xFFC7A6, .16, .55, [0x8D94B4, 0x5F7095, 0x54678C, 0x3A4D70, 0x26364F], 0x7C8AAE, 0xF6C2B1, 0xDDC2C3, 0xD9CBD3, 0x33425E, 0x8A3F38, 1),
-  day: pal([0x8FB2C2, 0xB4CDD5, 0xDBE3DE, 0xF4ECDC], [0, .30, .47, .60], 0xFFFBF0, 0xFFF3D8, .16, .60, [0xAEC4CC, 0x86A6B6, 0x7593A2, 0x4A6D7D, 0x2C4956], 0xC6D5DA, 0xFCF8EE, 0xECEDE6, 0xE4EAEA, 0x3A5462, 0xA34A3C, 0),
-  dusk: pal([0x2A3454, 0x4C4970, 0xB27173, 0xF2B884], [0, .34, .485, .60], 0xFFE0AE, 0xFFAF73, .17, .60, [0x836E93, 0x4F4A73, 0x474367, 0x33324F, 0x212337], 0x6E638B, 0xEFA47C, 0xC98F88, 0xC9AEB6, 0x302E48, 0x6E2F34, 1),
-  night: pal([0x0B1621, 0x13283A, 0x214257, 0x36596B], [0, .30, .47, .62], 0xF4ECD8, 0x8FB4C2, .085, .40, [0x20394A, 0x1B3445, 0x172E3D, 0x10222E, 0x0A161F], 0x2A4658, 0x8FAAB7, 0x3D5F70, 0x7F99A6, 0x1E3240, 0x4A2A2C, 1),
-  aurora: pal([0x0A151F, 0x11273A, 0x1C3F4F, 0x2E5C66], [0, .30, .47, .62], 0xF4ECD8, 0x8FB4C2, .085, .42, [0x1C3844, 0x1A3340, 0x162D39, 0x0F212B, 0x0A161E], 0x294A55, 0x93BDB6, 0x3A626C, 0x7FA39F, 0x1C393F, 0x4A2A2C, 1),
-  // 深色模式的白天：同一个色相整体压暗，不是盖一层黑。
-  dayD: pal([0x1C3442, 0x2B4958, 0x47656F, 0x7C908F], [0, .30, .47, .60], 0xEFE7D2, 0xC9C7AE, .14, .42, [0x48626D, 0x38535F, 0x304954, 0x233A45, 0x142530], 0x5F7A84, 0xB9C6C5, 0x6C8386, 0xE4EAEA, 0x2A414C, 0x7A3A32, 1),
+  dawn: pal([0xBCCDD1, 0xCDD8D8, 0xDFE2DA, 0xEFE6D3], 0xFAF5E6, 0xFFFFFF, [0xA3B5BA, 0x6C8893, 0x587682, 0x35576A, 0x1B3541], 0xB6C6C9, 0xF8F6EE, 0xDFE2DA, 0xF5F5F0, 0xE8E8E2, 0xA03A28, 0),
+  day: pal([0xA9C6CF, 0xC0D5D9, 0xD9E4E0, 0xEEF0E6], 0xFFFCF2, 0xFFFFFF, [0xAFC3C9, 0x7B9BA8, 0x62879A, 0x3B6478, 0x1F4050], 0xC4D4D8, 0xFCFAF4, 0xE2E9E4, 0xF7F8F5, 0xE8ECEA, 0xA03A28, 0),
+  dusk: pal([0x46566B, 0x757985, 0xB4988C, 0xE2BB8F], 0xF6DDB0, 0xFFFFFF, [0x868693, 0x566176, 0x48546A, 0x323F53, 0x1F2A39], 0x747C90, 0xEFC8A3, 0xB79F95, 0xD9CFCB, 0xB5AFB2, 0x8C3526, 1),
+  night: pal([0x14222E, 0x1C303E, 0x29434F, 0x3B5A64], 0xF4ECD8, 0x8FB4C2, [0x2B4450, 0x213946, 0x1B303D, 0x13242F, 0x0C1820], 0x34505C, 0x9DB4BD, 0x3D5F70, 0x8DA3AD, 0x22353F, 0x6A2D25, 1),
+  aurora: pal([0x0F1E29, 0x153140, 0x21474F, 0x31605F], 0xF4ECD8, 0x8FB4C2, [0x23424B, 0x1D3843, 0x182F3A, 0x11232D, 0x0B1720], 0x2F525A, 0x9DC2BA, 0x3A626C, 0x8CADA8, 0x203C42, 0x6A2D25, 1),
+  // 深色模式的清晨和白天：同一个色相整体压暗，不是盖一层黑。
+  dawnD: pal([0x243641, 0x344A55, 0x59676A, 0x93806A], 0xEFDFC0, 0xC9C7AE, [0x50656F, 0x3B525E, 0x314853, 0x243844, 0x162530], 0x5F7681, 0xD8C4AC, 0x6A7376, 0xE4EAEA, 0x2A3F4A, 0x8C3A2B, 1),
+  dayD: pal([0x22353F, 0x2D444F, 0x435C64, 0x6B7D7C], 0xEFE7D2, 0xC9C7AE, [0x4B656F, 0x3A545F, 0x314954, 0x243A45, 0x162631], 0x5F7A84, 0xC3CECC, 0x5D7479, 0xE4EAEA, 0x2A414C, 0x8C3A2B, 1),
 };
-const SCALARS = new Set(['halo', 'haloA', 'lamp']);
 function mix(a, b, t) {
   if (t <= 0) return a; if (t >= 1) return b;
-  const f = (x, y) => x + (y - x) * t, o = {};
-  for (const k in a) o[k] = SCALARS.has(k) ? f(a[k], b[k]) : k === 'stops' ? a[k].map((x, i) => f(x, b[k][i])) : k === 'sky' || k === 'ridge' ? a[k].map((c, i) => lerp(c, b[k][i], t)) : lerp(a[k], b[k], t);
+  const o = {};
+  for (const k in a) o[k] = k === 'lamp' ? a[k] + (b[k] - a[k]) * t : k === 'sky' || k === 'ridge' ? a[k].map((c, i) => lerp(c, b[k][i], t)) : lerp(a[k], b[k], t);
   return o;
 }
 
@@ -121,13 +121,20 @@ export const MASSIFS = ['peak', 'ridge', 'twin', 'dome'];
 /** 此刻的山景。done 是今天练完了，天黑以后会亮极光。text 是压在天上的字该用的颜色。 */
 export function vista(now = new Date(), { done = false, week = 1, dark = false } = {}) {
   const s = sunAt(edinburgh(now)), alt = s.alt, d = s.day, night = 1 - step(-11, -5, alt), aurora = done && night > .5;
-  let p = mix(s.morning ? P.dawn : P.dusk, dark ? P.dayD : P.day, step(2.4, 5.4, alt));
+  let p = mix(!s.morning ? P.dusk : dark ? P.dawnD : P.dawn, dark ? P.dayD : P.day, step(2.4, 5.4, alt));
   p = mix(p, aurora ? P.aurora : P.night, night);
   // 上午从左边升起，正午藏到主峰后面，下午从右边出来，不会挡住字。
   const up = 1 - exp(-max(alt, -1) / 6);
-  const orb = night > .6 || alt < -1.5 ? null : d < .45 ? [.15 + .55 * d, .565 - .13 * up] : d < .55 ? [.40 + (d - .45) * 4.4, .425] : [.84 + .10 * (d - .55) / .45, .565 - .15 * up];
-  const light = luminance(p.sky[1]) > .36, massif = MASSIFS[((floor(week) - 1) % 4 + 4) % 4] ?? 'peak';
+  const orb = night > .6 || alt < -1.5 ? null : d < .45 ? [.15 + .55 * d, .565 - .13 * up] : d < .55 ? [.40 + (d - .45) * 4.4, .46] : [.84 + .10 * (d - .55) / .45, .565 - .15 * up];
+  // 字都压在最上面那条色带上，它够暗就用白字。
+  const light = luminance(p.sky[0]) > .20, massif = MASSIFS[((floor(week) - 1) % 4 + 4) % 4] ?? 'peak';
   return { pal: p, night, left: d < .5, orb, moon: night > .6 && !aurora ? moonAt(+now) : null, massif, aurora, dark, light, text: light ? '#1B2932' : '#F8F5EC', key: JSON.stringify([p, d < .5, massif, dark]) };
+}
+
+/** 组间歇着时看的日出：k 从 0 到 1，太阳从山后升起来。总是暗一点的天，压白字。 */
+export function sunrise(k, { week = 1, dark = false } = {}) {
+  const t = clamp(k), v = { pal: P.dawnD, night: 0, left: false, orb: [.905, .60 - .216 * ease(t) - .02 * t], moon: null, massif: MASSIFS[((floor(week) - 1) % 4 + 4) % 4] ?? 'peak', aurora: false, dark, light: false, text: '#F8F5EC' };
+  return { ...v, key: `rest|${v.massif}|${dark}` };
 }
 
 // ---------- 画 ----------
@@ -146,17 +153,11 @@ function ease(x) {
   const q = 1 - t; return 3 * q * q * t * .7 + 3 * q * t * t + t * t * t;
 }
 
-/** 四个颜色用单调三次曲线重新取 17 个点，天上就没有折痕。画面短时整段天空压进来。 */
+/** 四条平涂的色带。最上面一条留给字，窄的三条压在山后面。 */
+const BANDS = [0, .80, .86, .92, 1];
 function skyFill(ctx, p, top, off, s) {
-  const x = p.stops, g = ctx.createLinearGradient(0, off + top * s, 0, off + x[3] * VH * s);
-  const h = [0, 1, 2].map(i => x[i + 1] - x[i]);
-  const ch = [0, 1, 2].map(k => {
-    const y = p.sky.map(c => c[k]), d = h.map((v, i) => (y[i + 1] - y[i]) / v), m = [d[0], 0, 0, d[2]];
-    for (const i of [1, 2]) if (d[i - 1] * d[i] > 0) { const a = 2 * h[i] + h[i - 1], b = h[i] + 2 * h[i - 1]; m[i] = (a + b) / (a / d[i - 1] + b / d[i]); }
-    return j => { const q = x[3] * j / 16, i = q < x[1] ? 0 : q < x[2] ? 1 : 2, t = (q - x[i]) / h[i], t2 = t * t, t3 = t2 * t;
-      return clamp((2 * t3 - 3 * t2 + 1) * y[i] + (t3 - 2 * t2 + t) * h[i] * m[i] + (-2 * t3 + 3 * t2) * y[i + 1] + (t3 - t2) * h[i] * m[i + 1], 0, 255); };
-  });
-  for (let j = 0; j <= 16; j++) g.addColorStop(j / 16, rgba(ch.map(f => f(j))));
+  const g = ctx.createLinearGradient(0, off + top * s, 0, off + .62 * VH * s);
+  p.sky.forEach((c, i) => { g.addColorStop(BANDS[i], rgba(c)); g.addColorStop(BANDS[i + 1], rgba(c)); });
   return g;
 }
 
@@ -166,9 +167,11 @@ function layer(c, i, px, W) {
   cv.width = W; cv.height = max(1, Math.ceil((y1 - y0) * px));
   const g = cv.getContext('2d'); g.setTransform(px, 0, 0, px, 0, -y0 * px); return g;
 }
+/** 山间的雾只留一点，山是一层层平涂的。 */
+const HAZE = .25;
 function haze(g, v, a, b, m) {
   const f = g.createLinearGradient(0, a * VH, 0, b * VH);
-  for (let i = 0; i < 9; i++) f.addColorStop(nine(i), rgba(v.pal.mist, step(0, 1, nine(i)) * m));
+  for (let i = 0; i < 9; i++) f.addColorStop(nine(i), rgba(v.pal.mist, step(0, 1, nine(i)) * m * HAZE));
   g.globalCompositeOperation = 'source-atop'; g.fillStyle = f; g.fillRect(0, 0, VW, VH); g.globalCompositeOperation = 'source-over';
 }
 function ridge(g, v, shape, col, face) {
@@ -239,9 +242,7 @@ export function drawVista(ctx, w, h, v, { k = 1, scroll = 0, bg = v.dark ? '#181
       ctx.restore();
     }
     if (v.orb) {
-      const x = v.orb[0] * VW, y = v.orb[1] * VH;
-      radial(ctx, x, y, v.pal.halo * VW * 2.6, Array.from({ length: 9 }, (_, i) => { const q = nine(i); return [q, v.pal.glow, v.pal.haloA * exp(-((q * 2.6) ** 1.25)) * (1 - step(.75, 1, q))]; }));
-      ctx.fillStyle = rgba(v.pal.orb); disc(ctx, x, y, .033 * VW);
+      ctx.fillStyle = rgba(v.pal.orb); disc(ctx, v.orb[0] * VW, v.orb[1] * VH, .045 * VW);
     }
     if (v.moon != null) moon(ctx, v.moon, v);
   });
@@ -261,7 +262,7 @@ export function drawVista(ctx, w, h, v, { k = 1, scroll = 0, bg = v.dark ? '#181
     put(0, .46); put(1, .36); put(2, .22);
     // 两层山之间慢慢飘的雾。
     at(off + scroll * .16, () => { for (let i = 0; i < 3; i++) {
-      const x = (i * 470 + now * (7 + i * 3)) % (VW + 900) - 450, a = .34 * e;
+      const x = (i * 470 + now * (7 + i * 3)) % (VW + 900) - 450, a = .34 * HAZE * e;
       ctx.save(); ctx.translate(x, (.800 + .016 * i) * VH); ctx.scale(1, 46 / 430); radial(ctx, 0, 0, 430, [[0, v.pal.mist, a], [.5, v.pal.mist, a * .45], [1, v.pal.mist, 0]]); ctx.restore();
     } });
     put(3, .10); put(4, 0);

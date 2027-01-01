@@ -1,7 +1,7 @@
 // 换个练法、不舒服时的替代、热身组和时长，照安卓版 Ways.kt、Model.kt 搬过来。只算，不碰界面。
-import {notch} from './logic.js';
+import {ALTERNATIVES,notch} from './logic.js';
 const set=(...a)=>new Set(a),DRILL=set('热身','拉伸','体态','平衡'),INTERVAL=set('rower_interval','ski_interval','assault_bike'),PLATED=set('smith_squat','leg_press','sled_push','glute_drive'),KNEE=set('squat','goblet_squat','smith_squat','leg_press','lunge');
-const HARD=new Set([...INTERVAL,'sled_push','battle_rope','kb_swing','kb_swing_two','burpee','mountain_climber','interval_walk','walk_4x4','ski_erg','rower','stair_climb','run']),CORE=set('abs','obliques');
+export const HARD=new Set([...INTERVAL,'sled_push','battle_rope','kb_swing','kb_swing_two','burpee','mountain_climber','interval_walk','walk_4x4','ski_erg','rower','stair_climb','run']),CORE=set('abs','obliques');
 export const drill=e=>DRILL.has(e.equip),light=e=>e.equip==='徒手'||drill(e)||e.gear.startsWith('户外'),lift=e=>!!e.weighted&&e.metric==='reps'&&!light(e);
 export const JOINT={knee:'膝盖',back:'腰',shoulder:'肩膀',wrist:'手腕',elbow:'手肘',ankle:'脚踝',neck:'脖子',hip:'髋'};
 const halve=n=>n<=1?n:Math.floor((n+1)/2),steady=(x,lib)=>lib[x.ex]?.equip==='有氧'&&lib[x.ex].metric==='minutes'&&x.sets===1;
@@ -15,7 +15,7 @@ export const akin=(a,b)=>GROUPS.some(g=>g.has(a.primary[0])&&g.has(b.primary[0])
 export function kinder(e,joints,lib,have,home=false){
   const near=GROUPS.find(g=>g.has(e.primary[0]))||set(),L=x=>x.load||[];
   const l=Object.values(lib).filter(x=>x.id!==e.id&&!have.has(x.id)&&!drill(x)&&!L(x).some(j=>joints.includes(j))&&(joints.length||!L(x).length&&(light(x)||!light(e)))&&(e.equip==='有氧')===(x.equip==='有氧')&&(!home||light(x))&&!HARD.has(x.id)&&near.has(x.primary[0]));
-  const s=x=>(x.primary[0]===e.primary[0]?2:x.secondary.includes(e.primary[0])?4:6)+(light(x)===light(e)?0:1)+(x.equip==='杠铃'?4:0);
+  const s=x=>(ALTERNATIVES[e.id]?.includes(x.id)?0:x.primary[0]===e.primary[0]?2:x.secondary.includes(e.primary[0])?4:6)+(light(x)===light(e)?0:1)+(x.equip==='杠铃'?4:0);
   l.sort((a,b)=>s(a)-s(b));
   return l.length?l:SPARE.map(i=>lib[i]).filter(x=>x&&x.id!==e.id&&!have.has(x.id)&&!L(x).some(j=>joints.includes(j))&&(!home||light(x)||x.id==='walk'))}
 
@@ -39,11 +39,21 @@ function home(items,lib,bells,sore){const ok=i=>!(lib[i]?.load||[]).some(j=>sore
 export function change(plan,mode,lib,{low=false,bells=false,sore=[]}={}){const from=plan.origin||{title:plan.title,items:plan.items};if(!mode)return from;
   const items=mode==='light'?soften(from.items,lib,low):mode==='short'?short(from.items,lib):home(from.items,lib,bells,sore);
   return{title:mode==='light'&&!items.some(x=>HARD.has(x.ex))?from.title.replace('四分钟间歇','慢骑').replace('间歇','慢骑'):from.title,items,mode,origin:from}}
+const [LEGS,,,TRUNK]=GROUPS,sprints=l=>l.some(x=>INTERVAL.has(x.ex)||x.ex==='sled_push');
+/** 算不算力量：有重量的，和核心以外的徒手动作。 */
+const strong=(x,lib)=>{const e=lib[x.ex];return!drill(e)&&e.equip!=='有氧'&&(!!e.weighted||!TRUNK.has(e.primary[0]))};
+/** 轻松的一天：休息，或者没有力量也没有冲刺。 */
+const mild=(l,lib)=>!l.some(x=>strong(x,lib)||HARD.has(x.ex));
+const legs=(l,lib)=>l.some(x=>x.ex==='squat'||x.ex==='deadlift'||strong(x,lib)&&(LEGS.has(lib[x.ex].primary[0])||lib[x.ex].primary.includes('lower_back')));
+/** 今天歇着，该练的能不能顺到明天：明天本来更轻才行，练腿练腰的不和后天挨着。now 是今天眼下的，base 是换练法以前的。 */
+export const carries=(now,base,next,after,lib)=>!mild(now,lib)&&mild(next,lib)&&!(legs(base,lib)&&(legs(after,lib)||sprints(after))||sprints(base)&&legs(after,lib));
+/** 一天的名字里最要紧的那个词，说话时用。 */
+export const brief=t=>{const s=t.split(' + ')[0].split('（')[0];return!s||s==='自己排的'?'这份':s};
 /** 有氧放最前还是最后。冲刺那天收尾慢骑的不动；要蹲要拉的日子，超过二十分钟的仍放后面。 */
 export function lead(items,lib,first){const sprint=items.some(x=>INTERVAL.has(x.ex)||x.ex==='sled_push'),heavy=items.some(x=>x.ex==='squat'||x.ex==='deadlift');
   const go=items.filter(x=>steady(x,lib)&&!(sprint&&x.note.startsWith('慢慢来'))&&!(first&&heavy&&x.target>20)),rest=items.filter(x=>!go.includes(x));return go.length&&rest.length?(first?[...go,...rest]:[...rest,...go]):items}
 export const needsGym=(items,lib)=>items.some(x=>!light(lib[x.ex]));
-export function warmsUp(items,lib){const f=lib[items[0]?.ex];return!!f&&f.equip!=='热身'&&f.metric!=='minutes'&&items.some(x=>{const e=lib[x.ex];return INTERVAL.has(x.ex)||(e.weighted&&!light(e))})}
+export function warmsUp(items,lib,home=false){const f=lib[items[0]?.ex];return!!f&&f.equip!=='热身'&&f.metric!=='minutes'&&(home&&!drill(f)||items.some(x=>{const e=lib[x.ex];return INTERVAL.has(x.ex)||(e.weighted&&!light(e))}))}
 export function minutes(items,lib){let s=0;for(const i of items){const e=lib[i.ex];s+=i.sets*({minutes:i.target*60,seconds:i.target,meters:i.target*2}[e.metric]??i.target*4)*(e.perSide?2:1)+i.sets*i.rest+(light(e)?10:90)}
   return!s?0:items.every(i=>light(lib[i.ex]))?Math.ceil(s/60):Math.floor((Math.floor(s/60)+(warmsUp(items,lib)?6:0)+4)/5)*5}
 

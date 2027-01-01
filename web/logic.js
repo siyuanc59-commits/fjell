@@ -1,7 +1,8 @@
 // 训练逻辑，照安卓版 Model.kt、Ways.kt、Coach.kt、Plans.kt 搬过来。只算，不碰界面和存储。
 //
-// state = { start:'YYYY-MM-DD', plan?:{1..7:{title,items}}, logs:{ date:{ items:[{ex, sets:[{w,r,done}], target?, need?, easy?}], feel?, done, easy? } } }
+// state = { start:'YYYY-MM-DD', plan?:{1..7:{title,items}}, logs:{ date:{ items:[{ex, sets:[{w,r,done}], target?, need?, easy?, ask?}], feel?, done, easy? } } }
 // 日期都是本地的 'YYYY-MM-DD'。sets 里要留着没做的组（done:false），才看得出原定几组；或者另外写 need。
+// ask 是开练时建议的重量，看得出是不是自己调回去了。
 // target 是那天计划的次数，easy 是那天是不是减量周，写在动作上就是那天特意练得轻；不写也行，会自己推。
 
 // ---------- 日期 ----------
@@ -38,7 +39,7 @@ export const TEMPLATE = {
 /** 刚开始的替换：原动作 -> 替代动作、组数、次数。先用轻的学会同一个动作，再上杠铃。 */
 const EASE = { deadlift: ['pull_through', 4, 10], squat: ['goblet_squat', 4, 10] }
 
-const ALTERNATIVES = {
+export const ALTERNATIVES = {
   deadlift: ['pull_through', 'db_rdl', 'glute_drive'],
   pull_through: ['db_rdl', 'glute_drive', 'hip_thrust'],
   db_rdl: ['pull_through', 'glute_drive', 'hip_thrust'],
@@ -99,7 +100,7 @@ const INTERVAL = new Set(['rower_interval', 'ski_interval', 'assault_bike'])
 /** 热身、拉伸、体态和平衡的动作。 */
 const SOFT = new Set(('jumping_jack high_knees march heel_digs shadow_box shoulder_rolls arm_circles leg_swing hip_circles inchworm greatest chin_tuck wall_angel prone_y open_book ' +
   'pelvic_tilt hip_flexor doorway neck_side hamstring glute_stretch quad_stretch calf_stretch butterfly child_pose cat_cow supine_twist down_dog cobra warrior tree one_leg heel_toe ' +
-  'belly_breath short_foot chair_ext heel_raise').split(' '))
+  'belly_breath short_foot chair_ext heel_raise hamstring_stand glute_stand lat_stretch arm_stretch').split(' '))
 
 /**
  * 只给编号时查这张小表：大类|器械|单位|记不记重量|单侧|一档 -> 编号:组数:次数。从 exercises.json 摘出来的，那边改了这里也要跟着改。
@@ -132,8 +133,8 @@ for (const [k, ids] of Object.entries({
   '体态||reps|0|0|0': 'chin_tuck:2:10 wall_angel:2:10 prone_y:2:10 pelvic_tilt:2:10 chair_ext:2:10 heel_raise:2:12',
   '体态||reps|0|1|0': 'open_book:1:8 short_foot:3:10',
   '体态||seconds|0|1|0': 'hip_flexor:2:20 doorway:2:20 neck_side:1:20',
-  '拉伸||seconds|0|1|0': 'hamstring:1:20 glute_stretch:1:20 quad_stretch:1:20 calf_stretch:1:20 supine_twist:1:20',
-  '拉伸||seconds|0|0|0': 'butterfly:1:20 child_pose:1:30 down_dog:1:30 cobra:1:20',
+  '拉伸||seconds|0|1|0': 'hamstring:1:20 glute_stretch:1:20 quad_stretch:1:20 calf_stretch:1:20 supine_twist:1:20 hamstring_stand:1:20 glute_stand:1:20 arm_stretch:1:20',
+  '拉伸||seconds|0|0|0': 'butterfly:1:20 child_pose:1:30 down_dog:1:30 cobra:1:20 lat_stretch:1:30',
   '拉伸||reps|0|0|0': 'cat_cow:1:10',
   '平衡||seconds|0|1|0': 'warrior:1:30 tree:1:20 one_leg:3:10',
   '平衡||reps|0|0|0': 'heel_toe:2:10',
@@ -177,11 +178,21 @@ const near = (e, w) => { const a = under(e, w), b = notch(e, a, true); return b 
 
 // ---------- 练过的 ----------
 
-const planOf = (state, dow) => state.plan?.[dow] || TEMPLATE[dow]
+/** 一周想练几天：星期几 -> 用自带计划的哪一天，没写的那天休息。每天都想练的、没答的照旧。 */
+const SPREAD = { few: { 1: 1, 3: 2, 5: 5 }, most: { 1: 1, 2: 2, 4: 4, 5: 5 } }
+const same = (a, b) => a.length === b.length && a.every((x, i) => x.ex === b[i].ex && x.sets === b[i].sets && x.target === b[i].target)
+/** 自带计划的某一天。一周四五天、只喜欢有氧不选力量的，周四换成间歇，挪到周三，免得挨着练腿。 */
+export function stockDay(state, dow) {
+  const a = state.about, likes = a?.likes || []
+  const week = a?.days === 'most' && likes.includes('cardio') && !likes.includes('strength') ? { 1: 1, 2: 2, 3: 3, 5: 5 } : SPREAD[a?.days]
+  return week ? TEMPLATE[week[dow] || 7] : TEMPLATE[dow]
+}
+/** 自己改过、固定过的那天用自己的；没动过的跟着答案走。 */
+export const planOf = (state, dow) => { const p = state.plan?.[dow]; return p && (p.fixed || !same(p.items || [], TEMPLATE[dow].items)) ? p : stockDay(state, dow) }
 
 class Past {
   constructor(state) {
-    this.start = num(state.start || today())
+    this.start = num(state.start || today()); this.level = state.about?.level || ''
     this.logs = new Map(Object.entries(state.logs || {}).map(([k, l]) => [num(k), l]).sort((a, b) => a[0] - b[0]))
     this.days = []; this.lifted = []; const solid = []; const got = new Map()
     for (const [k, log] of this.logs) {
@@ -191,7 +202,7 @@ class Past {
         // 同一天同一个动作有两张卡的，只认头一张；多出来的不算进度。
         // 用重量的动作只留下一组的，多半是中途停了或换走了，不当作做满；计划里本来就只有一组的除外。
         const floor = META[i.ex]?.weighted && own.find(x => x.ex === i.ex)?.sets !== 1 ? 2 : 0
-        if (done.length && !seen.has(i.ex)) seen.set(i.ex, { sets: done, need: Math.max(all.length, i.need || 0, floor), base: i.target, light: !!i.easy })
+        if (done.length && !seen.has(i.ex)) seen.set(i.ex, { sets: done, need: Math.max(all.length, i.need || 0, floor), base: i.target, light: !!i.easy, ask: +i.ask || 0 })
       }
       if (!seen.size) continue
       this.days.push(k); got.set(k, seen)
@@ -242,9 +253,9 @@ class Past {
   }
   /** 杠铃动作还在用替代动作过渡：从真正开始练的那天数起两周，而且替代动作做过两次。 */
   easing(ex, k, now) {
-    const sub = EASE[ex]?.[0]; if (!sub) return false
+    const sub = EASE[ex]?.[0]; if (!sub || this.level === 'steady') return false
     const first = this.days.find(x => x >= this.start) ?? Math.max(this.start, now)
-    if (k < first + EASE_WEEKS * 7) return true
+    if (k < first + (this.level === 'new' ? 4 : EASE_WEEKS) * 7) return true
     return this.of(ex, k).length + this.of(sub, k).length + this.ahead(k, now) < 2
   }
 }
@@ -264,8 +275,8 @@ export function dayPlan(date, state, lib, now = today()) {
   const k = num(date), n = num(now), p = new Past(state)
   if (k < p.start) return { title: '未开始', items: [], easy: false, back: false, rest: true }
   const base = planOf(state, dowOf(k)), easy = p.easy(k, n), back = p.back(k, n), low = easy || back
-  // 头一回开始练的前七天：每个力量动作少一组，让身体先认认路。
-  const green = !low && k < (p.days[0] ?? Math.max(p.start, n)) + 7
+  // 头一回开始练的前七天：每个力量动作少一组，让身体先认认路。说自己刚开始的延到两周，一直在练的不用。
+  const green = !low && p.level !== 'steady' && k < (p.days[0] ?? Math.max(p.start, n)) + (p.level === 'new' ? 14 : 7)
   const items = (base.items || []).map(t => {
     const dose = green && isLift(lib[t.ex]) ? Math.max(-1, Math.min(0, 2 - t.sets)) : 0
     let r = { ex: t.ex, sets: t.sets + dose, target: t.target, rest: t.rest ?? 0, note: t.note || '' }
@@ -285,7 +296,7 @@ export function dayPlan(date, state, lib, now = today()) {
     }
     return r
   })
-  return { title: base.title, items, easy, back, rest: !items.length }
+  return { title: base.title, items, easy, back, green, rest: !items.length }
 }
 
 // ---------- 下次用多重 ----------
@@ -300,6 +311,25 @@ const climb = (e, w) => { if (maxed(e, w)) return w; const u = notch(e, w, true)
 const gentle = (e, w, up) => e.equip === '杠铃' || PLATED.has(e.id) || up <= w * 1.12
 /** 停得越久退得越多。 */
 const ease = (idle, since) => idle > 56 ? .65 : idle > 28 ? .8 : idle > GAP ? .9 : since > 28 ? .9 : 1
+/** 练同一块、器材也一样的几组动作；没练过的参考练过的起步。杠铃深蹲、硬拉和只记片重的不参考。从 exercises.json 摘出来的。 */
+export const PEERS = ['pull_through glute_kickback', 'seated_row cable_row_standing lat_pulldown kneeling_pulldown straight_arm', 'db_row incline_row',
+  'pallof woodchop', 'pushdown overhead_ext', 'db_bench incline_press', 'hammer_curl incline_curl', 'kb_swing kb_swing_two'].map(x => x.split(' '))
+/** 那次真正站住的重量：做够次数的里面最重的；都没做够就看最轻的。 */
+const worked = s => { const l = s.sets.filter(z => z.w > 0), ok = l.filter(z => z.r >= (s.base || 0)); return ok.length ? Math.max(...ok.map(z => z.w)) : Math.min(...l.map(z => z.w)) }
+/**
+ * 没练过的动作从多重开始：看同类动作近两个月用的重量是起步的几倍，停过的照样往下退，取最小的那个。没有可参考的给 null。
+ * 比起步强的再往轻里放；flat 是正歇着、刚回来、那儿不舒服过，只从起步重量开始。
+ */
+function guess(e, p, k, now, flat) {
+  const start = START[e.id] ?? 0, near = []
+  for (const x of start > 0 ? PEERS.find(g => g.includes(e.id)) || [] : []) {
+    const s = x === e.id ? null : p.of(x, k).filter(s => !s.easy && s.sets.some(z => z.w > 0)).pop()
+    if (s && now - s.day <= 60) near.push(Math.min(2, worked(s) / START[x]) * ease(p.idle(p.lifted, s.day, now), now - s.day))
+  }
+  if (!near.length) return null
+  const q = Math.min(...near)
+  return q < .999 ? Math.min(start, under(e, start * q)) : flat ? start : Math.max(start, under(e, start * q * .8))
+}
 /** 组数最多的那个重量，一样多就取先出现的。 */
 function bulkOf(sets) { const m = new Map(); for (const s of sets) m.set(s.w, (m.get(s.w) || 0) + 1); let b = null; for (const [w, n] of m) if (!b || n > b.n) b = { w, n }; return b }
 const least = sets => Math.min(...sets.map(s => s.r))
@@ -307,7 +337,7 @@ const least = sets => Math.min(...sets.map(s => s.r))
 /**
  * 下次该用多重、做几次，全从做过的记录里推出来。id 是动作编号，或者 lib 里的那个对象。
  * 每组都做满才往上走；一档太大就先多做几下；同一个重量两次都没长进，就退一步再来。
- * when 可以是日期，或 {date, now, target, sets}：target、sets 是当天卡片上写的，不给就照每周安排、再照动作自己的。
+ * when 可以是日期，或 {date, now, target, sets, hold, easy}：hold 是这次先不加；easy 是那天特意放轻；target、sets 是当天卡片上写的，不给就照每周安排、再照动作自己的。
  * date 当天的记录不算在内，练到一半数字不会变。weight 是 null 就是不用记重量。
  * why：first 头一回、keep 照旧、up 加重、more 多做几下、trade 换重一档先少做几下、drop 退一步、again 回到原来的重量、back 停练回来、easy 减量周、hard 上次觉得吃力所以不加。
  */
@@ -322,9 +352,16 @@ export function suggest(id, state, when = {}) {
     : ex.weighted ? lift(ex, goal, n, p, kg, easy, ever.map(s => s.day))
     : grows(ex, goal) ? hold(ex, goal, n, p, all, easy)
     : { weight: null, target: goal, why: 'keep' }
+  // 头一回：有同类动作可参考的照着来；没有的，刚开始练的、或者会压到要小心的地方的，从八折起步。之后照常加。
+  if (r.why === 'first' && r.weight > 0) {
+    const load = ex.load || [], sore = (state.aches || []).some(a => num(a.date) <= k && num(a.date) >= k - 14 && a.at?.some(j => load.includes(j)))
+    const like = guess(ex, p, k, n, easy || o.easy || o.hold || sore || p.back(k, num(o.now || today())))
+    if (like != null) r.weight = like
+    else if (p.level === 'new' || load.some(j => state.about?.care?.includes(j))) r.weight = Math.min(r.weight, under(ex, r.weight * .8))
+  }
   // 上次练完说吃力（减量周里说的也算）：这次先不加，照上次真正做到的来，不会比平常练的更重。
   const last = ex.weighted ? kg[kg.length - 1] : all[all.length - 1]
-  if (last && (last.hard || ever[ever.length - 1].hard) && (['up', 'more', 'trade', 'again'].includes(r.why) || r.weight > r.now + .01)) {
+  if (last && (o.hold || last.hard || ever[ever.length - 1].hard) && (['up', 'more', 'trade', 'again'].includes(r.why) || r.weight > r.now + .01)) {
     const did = r.did > 0 ? r.did : least(last.sets)
     return { weight: r.why === 'again' ? Math.min(r.soft, r.weight) : r.now ?? r.weight, target: r.why === 'again' ? goal : r.why === 'more' || r.why === 'trade' ? did : Math.min(goal, did), why: 'hard' }
   }
@@ -375,8 +412,10 @@ function lift(e, goal, k, p, all, easy, on) {
   // now、did 是上次真正练的重量和次数，peak、had 是停练以前的，回去时走得快一些。
   let w = start, r = goal, why = 'keep', now = 0, did = goal, peak = 0, had = goal
   let light = false, soft = 0, stuck = null, tries = 0, wall = 0, more = 0, prev = 0, cliff = 0
+  // 建议加重，却自己调回原来的重量：no 是连着几次，held 是已经停着不提了几次。
+  let no = 0, held = 0
   for (const s of all) {
-    const done = s.sets, rest = prev === 0 ? 1 : ease(p.idle(p.lifted, prev, s.day), since(s.day)); prev = s.day
+    const old = now, done = s.sets, rest = prev === 0 ? 1 : ease(p.idle(p.lifted, prev, s.day), since(s.day)); prev = s.day
     // 次数差得远的练法（比如 5×5 和 4×8）折成这边的重量再看。
     const far = metricOf(e) === 'reps' && Math.abs((s.base || goal) - goal) > 2
     // 试重时一路往上加的轻组不算，看最后站住的那个重量。
@@ -405,6 +444,8 @@ function lift(e, goal, k, p, all, easy, on) {
     }
     const end = done[done.length - 1], tail = at[at.length - 1].r
     const met = Math.abs(top - w) < .01 && m >= r, full = s.whole && m >= goal && end.w === top && at.length >= Math.min(2, s.need); now = top; did = m
+    if (rest < 1 || old > 0 && Math.abs(top - old) > .01) no = held = 0
+    else if (full && s.ask > top + .01) no++
     if (full) {
       // 刚退下来的，先回到没做成的那个重量，别一步跨过去。
       stuck = null; const up = top < cliff - .01 && !maxed(e, top) ? notch(e, top, true) : climb(e, top)
@@ -420,6 +461,10 @@ function lift(e, goal, k, p, all, easy, on) {
           const can = fit(top, m, up), most = up === wall ? Math.min(goal * 2, cap + more) : cap
           if (can >= low || m >= most) { w = up; r = clamp(can, half, goal); why = r < goal ? 'trade' : 'up' } else { w = top; r = Math.min(m + inc, most); why = 'more' }
         }
+      }
+      // 连着两次都没往上走，就先停在这儿，隔三次再提。
+      if (no >= 2 && w > top + .01) {
+        if (held < 3) { held++; w = top; r = meters || gentle(e, top, up) ? goal : Math.min(m, cap); why = 'keep' } else { no = 1; held = 0 }
       }
     } else {
       // 做满了但不是一口气在这个重量上做完的：还用它，一次次加上来的次数留着。
@@ -483,7 +528,7 @@ export function swaps(exId, items, lib, state, date = today()) {
   const have = new Set((items || []).map(i => i.ex)); have.add(exId)
   const p = state && new Past(state), k = num(date)
   const ids = [...(ALTERNATIVES[exId] || []), ...Object.keys(ALTERNATIVES).filter(a => ALTERNATIVES[a].includes(exId)),
-    ...Object.values(lib).filter(x => x.primary?.[0] === e.primary?.[0] && isLight(x) === isLight(e) && isLift(x) === isLift(e)).map(x => x.id)]
+    ...Object.values(lib).filter(x => x.primary?.[0] === e.primary?.[0] && isLight(x) === isLight(e) && (isDrill(e) || !isDrill(x)) && isLift(x) === isLift(e)).map(x => x.id)]
   return [...new Set(ids)].filter(id => lib[id] && !have.has(id) && !(EASE[id] && (!p || p.easing(id, k, k)))).slice(0, 6)
 }
 
