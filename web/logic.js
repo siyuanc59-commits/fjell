@@ -100,7 +100,7 @@ const INTERVAL = new Set(['rower_interval', 'ski_interval', 'assault_bike'])
 /** 热身、拉伸、体态和平衡的动作。 */
 const SOFT = new Set(('jumping_jack high_knees march heel_digs shadow_box shoulder_rolls arm_circles leg_swing hip_circles inchworm greatest chin_tuck wall_angel prone_y open_book ' +
   'pelvic_tilt hip_flexor doorway neck_side hamstring glute_stretch quad_stretch calf_stretch butterfly child_pose cat_cow supine_twist down_dog cobra warrior tree one_leg heel_toe ' +
-  'belly_breath short_foot chair_ext heel_raise').split(' '))
+  'belly_breath short_foot chair_ext heel_raise hamstring_stand glute_stand lat_stretch arm_stretch').split(' '))
 
 /**
  * 只给编号时查这张小表：大类|器械|单位|记不记重量|单侧|一档 -> 编号:组数:次数。从 exercises.json 摘出来的，那边改了这里也要跟着改。
@@ -133,8 +133,8 @@ for (const [k, ids] of Object.entries({
   '体态||reps|0|0|0': 'chin_tuck:2:10 wall_angel:2:10 prone_y:2:10 pelvic_tilt:2:10 chair_ext:2:10 heel_raise:2:12',
   '体态||reps|0|1|0': 'open_book:1:8 short_foot:3:10',
   '体态||seconds|0|1|0': 'hip_flexor:2:20 doorway:2:20 neck_side:1:20',
-  '拉伸||seconds|0|1|0': 'hamstring:1:20 glute_stretch:1:20 quad_stretch:1:20 calf_stretch:1:20 supine_twist:1:20',
-  '拉伸||seconds|0|0|0': 'butterfly:1:20 child_pose:1:30 down_dog:1:30 cobra:1:20',
+  '拉伸||seconds|0|1|0': 'hamstring:1:20 glute_stretch:1:20 quad_stretch:1:20 calf_stretch:1:20 supine_twist:1:20 hamstring_stand:1:20 glute_stand:1:20 arm_stretch:1:20',
+  '拉伸||seconds|0|0|0': 'butterfly:1:20 child_pose:1:30 down_dog:1:30 cobra:1:20 lat_stretch:1:30',
   '拉伸||reps|0|0|0': 'cat_cow:1:10',
   '平衡||seconds|0|1|0': 'warrior:1:30 tree:1:20 one_leg:3:10',
   '平衡||reps|0|0|0': 'heel_toe:2:10',
@@ -517,7 +517,7 @@ export function swaps(exId, items, lib, state, date = today()) {
   const have = new Set((items || []).map(i => i.ex)); have.add(exId)
   const p = state && new Past(state), k = num(date)
   const ids = [...(ALTERNATIVES[exId] || []), ...Object.keys(ALTERNATIVES).filter(a => ALTERNATIVES[a].includes(exId)),
-    ...Object.values(lib).filter(x => x.primary?.[0] === e.primary?.[0] && isLight(x) === isLight(e) && isLift(x) === isLift(e)).map(x => x.id)]
+    ...Object.values(lib).filter(x => x.primary?.[0] === e.primary?.[0] && isLight(x) === isLight(e) && (isDrill(e) || !isDrill(x)) && isLift(x) === isLift(e)).map(x => x.id)]
   return [...new Set(ids)].filter(id => lib[id] && !have.has(id) && !(EASE[id] && (!p || p.easing(id, k, k)))).slice(0, 6)
 }
 
