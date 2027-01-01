@@ -285,7 +285,7 @@ export function dayPlan(date, state, lib, now = today()) {
     }
     return r
   })
-  return { title: base.title, items, easy, back, rest: !items.length }
+  return { title: base.title, items, easy, back, green, rest: !items.length }
 }
 
 // ---------- 下次用多重 ----------

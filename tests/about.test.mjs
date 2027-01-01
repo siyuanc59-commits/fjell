@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {dayPlan,suggest,addDays,TEMPLATE} from '../web/logic.js';
 import {QUIZ,asked,picked,choose,cleanAbout,tailor,prefer,rankCombos} from '../web/about.js';
-import {needsGym} from '../web/ways.js';
+import {needsGym,lift} from '../web/ways.js';
 const read=f=>JSON.parse(readFileSync(new URL('../web/'+f,import.meta.url)));
 const lib=Object.fromEntries(read('exercises.json').map(e=>[e.id,e])),combos=read('combos.json');
 const MON='2027-01-04',S=(about={},x={})=>({start:MON,logs:{},about:cleanAbout(about),bells:false,...x});
@@ -32,7 +32,7 @@ test('对照表：同部位、当天不重复、组数不变，不压小心的�
     assert.equal(a.items.length,b.items.length);assert.equal(new Set(ids(b)).size,b.items.length,ids(b)+'');
     b.items.forEach((y,k)=>{const x=a.items[k],e=lib[x.ex],f=lib[y.ex],h=e=>(e.load||[]).filter(j=>care.includes(j)).length;
       if(x.ex!==y.ex){assert.ok(f.primary.some(m=>e.primary.includes(m)),x.ex+'→'+y.ex);assert.ok(h(f)<=h(e));assert.equal(y.note,'')}
-      if(h(f))assert.equal(y.sets,x.sets>2?x.sets-1:x.sets);else assert.equal(y.sets,x.ex==='sled_push'&&x.ex!==y.ex?Math.min(4,x.sets):x.sets)})}}});
+      if(h(f))assert.equal(y.sets,x.sets>2&&!(a.green&&lift(f))?x.sets-1:x.sets);else assert.equal(y.sets,x.ex==='sled_push'&&x.ex!==y.ex?Math.min(4,x.sets):x.sets)})}}});
 test('不爱挤：换到器械和绳索',()=>{const s=S({room:'quiet',level:'steady'});assert.deepEqual(ids(day(s,0)),['pull_through','seated_row','cable_row_standing','cable_crunch','pallof','bike']);assert.equal(ids(day(s,4))[0],'leg_press');assert.equal(ids(day(s,4))[1],'leg_curl')});
 test('自己加的不动，“以后都这样”的整天不动',()=>{const mine={ex:'bench',sets:4,target:8,rest:90,note:''},plan={...TEMPLATE,1:{title:'x',items:[...TEMPLATE[1].items,mine]}};
   let s=S({room:'quiet',care:['shoulder']},{plan});const b=day(s,0).items;assert.equal(b.at(-1).ex,'bench');assert.equal(b.at(-1).sets,raw(s,0).items.at(-1).sets);assert.equal(b[2].ex,'cable_row_standing');
@@ -41,7 +41,7 @@ test('在家：不用去店里，有哑铃才用哑铃，也不标成放轻',()=
   for(let i=0;i<7;i++){const p=day(s,i);assert.equal(new Set(ids(p)).size,p.items.length);for(const x of p.items){assert.ok(!x.easy);assert.ok(bells&&lib[x.ex].weighted||!needsGym([x],lib),x.ex);assert.ok(!(lib[x.ex].load||[]).some(j=>care.includes(j)),x.ex)}if(i<6)assert.ok(p.items.length>=2,`${i} ${care} ${ids(p)}`)}}});
 test('最近不舒服已经会少一组的，不重复减',()=>{const s=S({care:['shoulder'],level:'steady'});assert.equal(day(s,1).items[0].sets,3);assert.equal(day(s,1,['shoulder']).items[0].sets,4)});
 test('问卷：选、取消、互斥、按地方问',()=>{const s=S();choose(s,'care','back');choose(s,'care','knee');assert.deepEqual(s.about.care,['back','knee']);choose(s,'care','none');assert.deepEqual(s.about.care,['none']);choose(s,'care','knee');assert.deepEqual(s.about.care,['knee']);
-  choose(s,'level','new');choose(s,'level','new');assert.equal(s.about.level,'');const n=()=>QUIZ.filter(q=>asked(s,q)).map(q=>q.k);assert.ok(!n().includes('bells'));choose(s,'place','home');assert.ok(n().includes('bells')&&!n().includes('room'));choose(s,'bells','yes');assert.equal(s.bells,true);assert.deepEqual(picked(s,QUIZ[2]),['yes']);
+  choose(s,'level','new');choose(s,'level','new');assert.equal(s.about.level,'');const n=()=>QUIZ.filter(q=>asked(s,q)).map(q=>q.k);assert.ok(!n().includes('bells'));choose(s,'place','both');assert.ok(!n().includes('bells')&&n().includes('room'));choose(s,'place','home');assert.ok(n().includes('bells')&&!n().includes('room'));choose(s,'bells','yes');assert.equal(s.bells,true);assert.deepEqual(picked(s,QUIZ[2]),['yes']);
   assert.deepEqual(cleanAbout({level:'x',likes:'no',care:['none','back','zz']}),{level:'',place:'',likes:[],room:'',care:['back']})});
-test('整套训练的先后，一套不少',()=>{for(const a of [{likes:['stretch']},{room:'quiet'},{place:'home',likes:['cardio']}])assert.deepEqual(rankCombos(combos,S(a),lib).map(c=>c.id).sort(),combos.map(c=>c.id).sort());
-  assert.equal(rankCombos(combos,S({likes:['stretch']}),lib)[0].kind,'拉伸');assert.equal(rankCombos(combos,S({room:'quiet'}),lib).find(c=>c.kind==='全身').id,'full_easy')});
+test('整套训练的先后，一套不少',()=>{for(const a of [{likes:['mobility']},{room:'quiet'},{place:'home',likes:['cardio']}])assert.deepEqual(rankCombos(combos,S(a),lib).map(c=>c.id).sort(),combos.map(c=>c.id).sort());
+  assert.equal(rankCombos(combos,S({likes:['mobility']}),lib)[0].kind,'拉伸');assert.equal(rankCombos(combos,S({room:'quiet'}),lib).find(c=>c.kind==='全身').id,'full_easy')});

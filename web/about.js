@@ -1,18 +1,18 @@
 // 首次问卷的答案，和照着答案调整自带计划。只算，不碰界面和存储。没答的一律等于原来的样子。
 //
-// state.about = { level:''|'new'|'some'|'steady', place:''|'gym'|'home', likes:['strength','cardio','stretch'], room:''|'quiet'|'any', care:['back','knee','shoulder'] 或 ['none'] }
+// state.about = { level:''|'new'|'some'|'steady', place:''|'gym'|'home'|'both', likes:['strength','cardio','mobility'], room:''|'quiet'|'any', care:['back','knee','shoulder'] 或 ['none'] }
 // 有没有哑铃沿用 state.bells。level 怎么影响过渡和起步重量，在 logic.js。
 import {TEMPLATE} from './logic.js';
-import {change,needsGym} from './ways.js';
+import {change,needsGym,lift} from './ways.js';
 
 /** 一题一屏。many 是多选，only 是和别的选项互斥的那个；at 是只在哪种地方练才问。 */
 export const QUIZ=[
-  {k:'level',t:'练过多久',o:[['new','刚开始'],['some','练过一阵'],['steady','一直在练']]},
-  {k:'place',t:'平时在哪练',o:[['gym','健身房'],['home','在家']]},
-  {k:'bells',t:'家里有哑铃吗',at:'home',o:[['yes','有'],['no','没有']]},
-  {k:'likes',t:'喜欢哪些',many:true,o:[['strength','力量'],['cardio','有氧'],['stretch','拉伸和体态']]},
+  {k:'level',t:'练过多久',o:[['new','刚开始'],['some','断断续续'],['steady','一直在练']]},
+  {k:'place',t:'在哪练',o:[['gym','健身房'],['home','家里'],['both','都有']]},
+  {k:'bells',t:'手边有哑铃吗',at:'home',o:[['yes','有'],['no','没有']]},
+  {k:'likes',t:'更喜欢什么',many:true,o:[['strength','力量'],['cardio','有氧'],['mobility','拉伸和体态']]},
   {k:'room',t:'在健身房，怎么更自在',at:'gym',o:[['quiet','一个人待在器械上'],['any','哪里都行']]},
-  {k:'care',t:'哪里要小心些',many:true,only:'none',o:[['back','腰'],['knee','膝盖'],['shoulder','肩膀'],['none','都还好']]},
+  {k:'care',t:'哪里要小心',many:true,only:'none',o:[['back','腰'],['knee','膝盖'],['shoulder','肩膀'],['none','都还好']]},
 ];
 export const asked=(s,q)=>!q.at||(q.at==='home')===(s.about.place==='home');
 export function cleanAbout(x){const o={};for(const q of QUIZ){if(q.k==='bells')continue;const ok=q.o.map(a=>a[0]),v=x?.[q.k];
@@ -47,16 +47,18 @@ export function tailor(p,dow,state,lib,sore=[]){
       // 长期在家练，不算“今天放轻”，不然重量永远加不上去。减量时组数跟着减。
       const{easy,...y}=x,n=lib[x.ex].sets;out.set(x.uid,(p.easy||p.back)&&n>1?{...y,sets:Math.min(y.sets,Math.ceil(n/2))}:y)}
     return{...p,items:p.items.flatMap(x=>own.has(x)?[x]:out.has(x.uid)?[out.get(x.uid)]:[])}}
+  // 一个动作一次最多少一组：头几天、减量、刚回来、最近不舒服，已经少过的不再减。
+  const cut=e=>p.easy||p.back||p.green&&lift(e)||hurts(e,sore);
   const used=new Set(p.items.map(x=>x.ex));
   const put=(x,to)=>{used.add(to);const b=lib[to];return{...x,ex:to,sets:x.ex==='sled_push'?Math.min(4,x.sets):x.sets,target:b.target,rest:b.rest,note:''}};
   return{...p,items:p.items.map(x=>{if(own.has(x))return x;const e=lib[x.ex],bad=hurts(e,js),free=l=>(l||[]).filter(i=>lib[i]&&!used.has(i));
     if(bad){const l=free(CARE[x.ex]).filter(i=>!hurts(lib[i],js));if(q)l.sort((a,b)=>rank(lib[a])-rank(lib[b]));if(l.length)return put(x,l[0])}
     const to=q&&free(QUIET[x.ex]).find(i=>hurts(lib[i],js)<=bad),y=to?put(x,to):x;
-    return hurts(lib[y.ex],js)&&!hurts(lib[y.ex],sore)&&y.sets>2?{...y,sets:y.sets-1}:y})}}
+    return hurts(lib[y.ex],js)&&!cut(lib[y.ex])&&y.sets>2?{...y,sets:y.sets-1}:y})}}
 
 /** “换一个”里的排法：不压小心的地方的在前，再按器材。 */
 export function prefer(l,state){const js=care(state),q=quiet(state);return js.length||q?[...l].sort((a,b)=>hurts(a,js)-hurts(b,js)||(q?rank(a)-rank(b):0)):l}
-const KINDS={strength:['推拉腿','上下肢','全身','专项'],cardio:['燃脂'],stretch:['拉伸','体态','瑜伽普拉提','平衡与放松']};
+const KINDS={strength:['推拉腿','上下肢','全身','专项'],cardio:['燃脂'],mobility:['拉伸','体态','瑜伽普拉提','平衡与放松']};
 /** 整套训练的先后：喜欢的那几类在前，在家练的先看徒手；不爱挤的，同一类里器械多的在前。 */
 export function rankCombos(l,state,lib){const a=state.about,like=new Set([...(a?.place==='home'?['徒手']:[]),...(a?.likes||[]).flatMap(k=>KINDS[k])]),avg=c=>c.items.reduce((n,i)=>n+rank(lib[i.ex]),0)/c.items.length;
   const r=q=>c=>q&&!c.flow&&needsGym(c.items,lib)?avg(c):null,f=r(quiet(state));
