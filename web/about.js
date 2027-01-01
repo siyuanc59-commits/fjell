@@ -1,18 +1,19 @@
 // 首次问卷的答案，和照着答案调整自带计划。只算，不碰界面和存储。没答的一律等于原来的样子。
 //
-// state.about = { level:''|'new'|'some'|'steady', place:''|'gym'|'home'|'both', likes:['strength','cardio','mobility'], room:''|'quiet'|'any', care:['back','knee','shoulder'] 或 ['none'] }
-// 有没有哑铃沿用 state.bells。level 怎么影响过渡和起步重量，在 logic.js。
-import {TEMPLATE} from './logic.js';
+// state.about = { level:''|'new'|'some'|'steady', days:''|'few'|'most'|'daily', place:''|'gym'|'home'|'both', likes:['strength','cardio','mobility'], room:''|'quiet'|'any', care:['back','knee','shoulder'] 或 ['none'] }
+// 有没有哑铃沿用 state.bells。level 怎么影响过渡和起步重量、days 怎么排一周，在 logic.js。
+import {TEMPLATE,planOf,stockDay} from './logic.js';
 import {change,needsGym,lift} from './ways.js';
 
-/** 一题一屏。many 是多选，only 是和别的选项互斥的那个；at 是只在哪种地方练才问。 */
+/** 一题一屏。many 是多选，only 是和别的选项互斥的那个；s 是小字；at 是只在哪种地方练才问。 */
 export const QUIZ=[
-  {k:'level',t:'练过多久',o:[['new','刚开始'],['some','断断续续'],['steady','一直在练']]},
+  {k:'level',t:'最近三个月，练得怎么样',o:[['new','刚开始'],['some','断断续续'],['steady','一直在练']]},
+  {k:'days',t:'一周想练几天',o:[['few','两三天'],['most','四五天'],['daily','差不多每天']]},
   {k:'place',t:'在哪练',o:[['gym','健身房'],['home','家里'],['both','都有']]},
   {k:'bells',t:'手边有哑铃吗',at:'home',o:[['yes','有'],['no','没有']]},
   {k:'likes',t:'更喜欢什么',many:true,o:[['strength','力量'],['cardio','有氧'],['mobility','拉伸和体态']]},
   {k:'room',t:'在健身房，怎么更自在',at:'gym',o:[['quiet','一个人待在器械上'],['any','哪里都行']]},
-  {k:'care',t:'哪里要小心',many:true,only:'none',o:[['back','腰'],['knee','膝盖'],['shoulder','肩膀'],['none','都还好']]},
+  {k:'care',t:'哪里要小心',s:'有心脏病、胸口疼或常头晕，先问过医生',many:true,only:'none',o:[['back','腰'],['knee','膝盖'],['shoulder','肩膀'],['none','都还好']]},
 ];
 export const asked=(s,q)=>!q.at||(q.at==='home')===(s.about.place==='home');
 export function cleanAbout(x){const o={};for(const q of QUIZ){if(q.k==='bells')continue;const ok=q.o.map(a=>a[0]),v=x?.[q.k];
@@ -38,9 +39,9 @@ const CARE={deadlift:['glute_drive','hip_thrust','glute_bridge'],pull_through:['
 
 /** 照答案调整 dayPlan 排出来的那天，只动自带的动作。own 的、固定下来的整天都不碰；sore 是最近不舒服的地方，那边已经会少一组。 */
 export function tailor(p,dow,state,lib,sore=[]){
-  const week=state.plan?.[dow],js=care(state),q=quiet(state),home=state.about?.place==='home';
-  if(!p.items.length||week?.fixed||!(js.length||q||home)||!needsGym(p.items,lib))return p;
-  const base=(week||TEMPLATE[dow]).items,own=new Set(p.items.filter((_,i)=>week&&!TEMPLATE[dow].items.some(t=>t.ex===base[i]?.ex)));
+  const week=planOf(state,dow),js=care(state),q=quiet(state),home=state.about?.place==='home';
+  if(!p.items.length||week.fixed||!(js.length||q||home)||!needsGym(p.items,lib))return p;
+  const base=week.items,own=new Set(p.items.filter((_,i)=>week!==stockDay(state,dow)&&!TEMPLATE[dow].items.some(t=>t.ex===base[i]?.ex)));
   if(home){
     const taken=new Set([...own].map(x=>x.ex)),out=new Map();
     for(const x of change({title:p.title,items:p.items.filter(x=>!own.has(x))},'home',lib,{bells:state.bells,sore:[...new Set([...js,...sore])]}).items)if(!taken.has(x.ex)){

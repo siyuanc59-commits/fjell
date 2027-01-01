@@ -177,7 +177,17 @@ const near = (e, w) => { const a = under(e, w), b = notch(e, a, true); return b 
 
 // ---------- 练过的 ----------
 
-const planOf = (state, dow) => state.plan?.[dow] || TEMPLATE[dow]
+/** 一周想练几天：星期几 -> 用自带计划的哪一天，没写的那天休息。每天都想练的、没答的照旧。 */
+const SPREAD = { few: { 1: 1, 3: 2, 5: 5 }, most: { 1: 1, 2: 2, 4: 4, 5: 5 } }
+const same = (a, b) => a.length === b.length && a.every((x, i) => x.ex === b[i].ex && x.sets === b[i].sets && x.target === b[i].target)
+/** 自带计划的某一天。一周四五天、只喜欢有氧不选力量的，周四换成间歇，挪到周三，免得挨着练腿。 */
+export function stockDay(state, dow) {
+  const a = state.about, likes = a?.likes || []
+  const week = a?.days === 'most' && likes.includes('cardio') && !likes.includes('strength') ? { 1: 1, 2: 2, 3: 3, 5: 5 } : SPREAD[a?.days]
+  return week ? TEMPLATE[week[dow] || 7] : TEMPLATE[dow]
+}
+/** 自己改过、固定过的那天用自己的；没动过的跟着答案走。 */
+export const planOf = (state, dow) => { const p = state.plan?.[dow]; return p && (p.fixed || !same(p.items || [], TEMPLATE[dow].items)) ? p : stockDay(state, dow) }
 
 class Past {
   constructor(state) {
