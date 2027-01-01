@@ -1,7 +1,7 @@
 // 换个练法、不舒服时的替代、热身组和时长，照安卓版 Ways.kt、Model.kt 搬过来。只算，不碰界面。
 import {notch} from './logic.js';
 const set=(...a)=>new Set(a),DRILL=set('热身','拉伸','体态','平衡'),INTERVAL=set('rower_interval','ski_interval','assault_bike'),PLATED=set('smith_squat','leg_press','sled_push','glute_drive'),KNEE=set('squat','goblet_squat','smith_squat','leg_press','lunge');
-const HARD=new Set([...INTERVAL,'sled_push','battle_rope','kb_swing','kb_swing_two','burpee','mountain_climber','interval_walk','walk_4x4','ski_erg','rower','stair_climb','run']),CORE=set('abs','obliques');
+export const HARD=new Set([...INTERVAL,'sled_push','battle_rope','kb_swing','kb_swing_two','burpee','mountain_climber','interval_walk','walk_4x4','ski_erg','rower','stair_climb','run']),CORE=set('abs','obliques');
 export const drill=e=>DRILL.has(e.equip),light=e=>e.equip==='徒手'||drill(e)||e.gear.startsWith('户外'),lift=e=>!!e.weighted&&e.metric==='reps'&&!light(e);
 export const JOINT={knee:'膝盖',back:'腰',shoulder:'肩膀',wrist:'手腕',elbow:'手肘',ankle:'脚踝',neck:'脖子',hip:'髋'};
 const halve=n=>n<=1?n:Math.floor((n+1)/2),steady=(x,lib)=>lib[x.ex]?.equip==='有氧'&&lib[x.ex].metric==='minutes'&&x.sets===1;
