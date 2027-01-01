@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {dayPlan,planOf,suggest,addDays,TEMPLATE} from '../web/logic.js';
 import {QUIZ,asked,picked,choose,cleanAbout,tailor,prefer,rankCombos} from '../web/about.js';
-import {needsGym,lift} from '../web/ways.js';
+import {needsGym,lift,akin} from '../web/ways.js';
 const read=f=>JSON.parse(readFileSync(new URL('../web/'+f,import.meta.url)));
 const lib=Object.fromEntries(read('exercises.json').map(e=>[e.id,e])),combos=read('combos.json');
 const MON='2027-01-04',S=(about={},x={})=>({start:MON,logs:{},about:cleanAbout(about),bells:false,...x});
@@ -31,8 +31,8 @@ test('对照表：同部位、当天不重复、组数不变，不压小心的�
   for(const level of ['','new','steady'])for(const room of ['','quiet'])for(const care of CARES){const s=S({level,room,care});for(let i=0;i<7;i++){const a=raw(s,i),b=day(s,i);
     assert.equal(a.items.length,b.items.length);assert.equal(new Set(ids(b)).size,b.items.length,ids(b)+'');
     b.items.forEach((y,k)=>{const x=a.items[k],e=lib[x.ex],f=lib[y.ex],h=e=>(e.load||[]).filter(j=>care.includes(j)).length;
-      if(x.ex!==y.ex){assert.ok(f.primary.some(m=>e.primary.includes(m)),x.ex+'→'+y.ex);assert.ok(h(f)<=h(e));assert.equal(y.note,'')}
-      if(h(f))assert.equal(y.sets,x.sets>2&&!(a.green&&lift(f))?x.sets-1:x.sets);else assert.equal(y.sets,x.ex==='sled_push'&&x.ex!==y.ex?Math.min(4,x.sets):x.sets)})}}});
+      if(x.ex!==y.ex){assert.ok(f.primary.some(m=>e.primary.includes(m))||akin(e,f),x.ex+'→'+y.ex);assert.ok(h(f)<=h(e));assert.equal(y.note,'')}
+      if(y.ex==='interval_walk')assert.equal(y.sets,3);else if(h(f)&&f.metric!=='minutes')assert.equal(y.sets,x.sets>2&&!(a.green&&lift(f))?x.sets-1:x.sets);else assert.equal(y.sets,x.ex==='sled_push'&&x.ex!==y.ex?Math.min(4,x.sets):x.sets)})}}});
 test('不爱挤：换到器械和绳索',()=>{const s=S({room:'quiet',level:'steady'});assert.deepEqual(ids(day(s,0)),['pull_through','seated_row','cable_row_standing','cable_crunch','pallof','bike']);assert.equal(ids(day(s,4))[0],'leg_press');assert.equal(ids(day(s,4))[1],'leg_curl')});
 test('自己加的不动，“以后都这样”的整天不动',()=>{const mine={ex:'bench',sets:4,target:8,rest:90,note:''},plan={...TEMPLATE,1:{title:'x',items:[...TEMPLATE[1].items,mine]}};
   let s=S({room:'quiet',care:['shoulder']},{plan});const b=day(s,0).items;assert.equal(b.at(-1).ex,'bench');assert.equal(b.at(-1).sets,raw(s,0).items.at(-1).sets);assert.equal(b[2].ex,'cable_row_standing');

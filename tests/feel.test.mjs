@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {addDays,dayPlan,suggest} from '../web/logic.js';
+import {carries,brief} from '../web/ways.js';
 import {FEELS,REPLY,asks,tone,adjust,setsFor,nudge} from '../web/feel.js';
 
 const lib=Object.fromEntries(JSON.parse(readFileSync(new URL('../web/exercises.json',import.meta.url))).map(e=>[e.id,e]));
@@ -49,7 +50,7 @@ test('少一组：最少留两组，不和别的减组叠加',()=>{
   const less={less:true,more:null},i=(ex,sets,x)=>({ex,sets,...x}),n=(x,o={})=>setsFor(x,less,{lib,...o});
   assert.equal(n(i('squat',4)),3);assert.equal(n(i('plank',3)),2);assert.equal(n(i('squat',2)),2);assert.equal(n(i('bike',1)),1);
   assert.equal(n(i('squat',4),{low:true}),4);assert.equal(n(i('squat',3),{green:true}),3);assert.equal(n(i('plank',3),{green:true}),2);
-  assert.equal(n(i('squat',4),{sore:true}),3);assert.equal(n(i('squat',4,{easy:true})),4);assert.equal(n(i('hamstring',3)),3)});
+  assert.equal(n(i('squat',4),{sore:true}),3);assert.equal(n(i('squat',2),{sore:true}),2);assert.equal(n(i('squat',3),{sore:true,green:true}),3);assert.equal(n(i('squat',2),{sore:true,low:true}),2);assert.equal(n(i('squat',3,{cut:true})),3);assert.equal(n(i('rower_interval',8),{sore:true}),5);assert.equal(n(i('squat',4,{easy:true})),4);assert.equal(n(i('hamstring',3)),3)});
 
 test('少一组的那次先不加重',()=>{
   const st=state({...base,'-7':log(0,[it('seated_row',25,10)])}),o={date:D,now:D,target:10,sets:3};
@@ -118,3 +119,11 @@ test('用过不再出现，直到又练过',()=>{
   assert.equal(nudge(state({}),D,lib),null)});
 
 test('文案不说防受伤',()=>{assert.doesNotMatch(readFileSync(new URL('../web/feel.js',import.meta.url),'utf8'),/受伤/)});
+
+test('歇一天：明天更轻才顺过去，练腿练腰的不和后天挨着', () => {
+  const l = (...ids) => ids.map(ex => ({ ex })), rest = [], legs = l('squat', 'db_rdl'), push = l('chest_press'), light = l('elliptical', 'dead_bug', 'side_plank'), run = l('rower_interval', 'plank'), go = (a, b, c) => carries(a, a, b, c, lib)
+  assert.ok(go(legs, light, rest)); assert.ok(go(push, rest, legs)); assert.ok(!go(legs, push, rest)); assert.ok(!go(legs, run, rest)); assert.ok(!go(light, rest, rest))
+  assert.ok(!go(legs, rest, l('leg_press'))); assert.ok(!go(legs, rest, run)); assert.ok(!go(run, rest, legs)); assert.ok(go(run, rest, push))
+  assert.ok(!go(push, l('incline_pushup'), rest), '核心以外的徒手也算力量')
+  assert.deepEqual(['腿 + 臀', '背（厚度）+ 核心', '胸肩 + 有氧', '', '自己排的'].map(brief), ['腿', '背', '胸肩', '这份', '这份'])
+})

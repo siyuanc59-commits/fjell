@@ -19,4 +19,4 @@
 用着不顺手的地方，请到 [Issues](https://github.com/siyuanc59-commits/fjell/issues) 说一声，写上手机型号和当时在做什么。
 
 ## 素材
-部分动作照片来自 free-exercise-db（Unlicense）。天气来自 [Open-Meteo](https://open-meteo.com)（CC BY 4.0）。步道路线 © OpenStreetMap 贡献者（ODbL）。山形高程来自 Terrain Tiles（含 © Environment Agency 2015）。地名来自 Wikidata（CC0）。
+部分动作照片来自 free-exercise-db（Unlicense）。天气来自 [Open-Meteo](https://open-meteo.com)（CC BY 4.0）。步道路线 © OpenStreetMap 贡献者（ODbL）。山形高程来自 Terrain Tiles（含 © Environment Agency 2015）。地名来自 Wikidata（CC0）。标题字体是寒蝉团圆体 © ChillType（SIL OFL 1.1）。

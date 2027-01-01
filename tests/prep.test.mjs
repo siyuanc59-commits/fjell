@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { warmSteps, coolSteps, kindOf } from '../web/prep.js'
+import { warmSteps, coolSteps, kindOf, lines } from '../web/prep.js'
 import { TEMPLATE, dayPlan, suggest, swaps } from '../web/logic.js'
 import { drill, minutes, ramps } from '../web/ways.js'
 
@@ -33,7 +33,7 @@ test('每天的热身：热起来 3–5 分钟，活动开 2–3 分钟，单侧
 
 test('放松 3–6 分钟，只看做过的，避开不舒服的地方', () => {
   for (const l of days) for (const sore of JOINTS) {
-    const c = coolSteps(l, lib, sore); if (c[0]?.ex === 'belly_breath') { assert.equal(c.length, 1); continue }; if (l.every(i => drill(lib[i.ex]))) { assert.equal(c.length, 0); continue }
+    const c = coolSteps(l, lib, sore); if (c[0]?.ex === 'belly_breath') { assert.equal(c.length, 1); continue }; if (l.every(i => drill(lib[i.ex])) || l.some(i => lib[i.ex].equip === '拉伸')) { assert.equal(c.length, 0); continue }
     assert.ok(sum(c) > 0 && sum(c) <= 360, l[0].ex + sum(c)); if (!sore.length) assert.ok(sum(c) >= 180, l[0].ex + sum(c))
     assert.ok(!c.some(s => (lib[s.ex].load || []).some(j => sore.includes(j)))); assert.ok(!c.some(s => lib[s.ex].gear === '瑜伽垫'))
     for (const s of warmSteps(l, lib, sore)) if (s.stage === 1 && kindOf(l, lib) !== 'interval') assert.ok(!(lib[s.ex].load || []).some(j => sore.includes(j)))
@@ -62,4 +62,12 @@ test('离线清单里的文件都在', () => {
   const sw = fs.readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8'), list = sw.match(/F=\[(.*?)\]/)[1].match(/'([^']+)'/g).map(s => s.slice(1, -1))
   for (const f of list) if (f !== './') assert.ok(fs.existsSync(new URL('../web/' + f, import.meta.url)), f)
   for (const f of fs.readdirSync(new URL('../web/', import.meta.url))) if (f !== 'sw.js') assert.ok(list.includes(f), f)
+})
+
+test('清单：两侧并成一行，一快一慢的几趟并成一行，步数不多不少', () => {
+  for (const l of days) for (const w of [warmSteps(l, lib), coolSteps(l, lib)]) { const x = lines(w)
+    assert.equal(x.reduce((n, y) => n + y.n, 0), w.length); x.forEach((y, i) => assert.equal(y.from, i ? x[i - 1].from + x[i - 1].n : 0))
+    for (const y of x) assert.equal(y.time.startsWith('每侧'), !!lib[y.ex].perSide) }
+  const fast = lines(warmSteps(of('rower_interval'), lib)).at(-1); assert.equal(fast.say, '快 10 秒，慢 40 秒，来 3 次'); assert.equal(fast.time, '2 分 50 秒')
+  assert.ok(lines(coolSteps(did('squat'), lib)).some(y => y.time === '每侧 30 秒'))
 })

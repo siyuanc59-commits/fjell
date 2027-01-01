@@ -39,7 +39,7 @@ export const TEMPLATE = {
 /** 刚开始的替换：原动作 -> 替代动作、组数、次数。先用轻的学会同一个动作，再上杠铃。 */
 const EASE = { deadlift: ['pull_through', 4, 10], squat: ['goblet_squat', 4, 10] }
 
-const ALTERNATIVES = {
+export const ALTERNATIVES = {
   deadlift: ['pull_through', 'db_rdl', 'glute_drive'],
   pull_through: ['db_rdl', 'glute_drive', 'hip_thrust'],
   db_rdl: ['pull_through', 'glute_drive', 'hip_thrust'],
@@ -313,16 +313,22 @@ const gentle = (e, w, up) => e.equip === '杠铃' || PLATED.has(e.id) || up <= w
 const ease = (idle, since) => idle > 56 ? .65 : idle > 28 ? .8 : idle > GAP ? .9 : since > 28 ? .9 : 1
 /** 练同一块、器材也一样的几组动作；没练过的参考练过的起步。杠铃深蹲、硬拉和只记片重的不参考。从 exercises.json 摘出来的。 */
 export const PEERS = ['pull_through glute_kickback', 'seated_row cable_row_standing lat_pulldown kneeling_pulldown straight_arm', 'db_row incline_row',
-  'pallof woodchop', 'pushdown overhead_ext', 'db_bench incline_press', 'hammer_curl incline_curl'].map(x => x.split(' '))
-/** 没练过的动作从多重开始：看同类动作近两个月用的重量是起步的几倍，取最小的，再往轻里放。 */
-function guess(e, p, k, easy) {
+  'pallof woodchop', 'pushdown overhead_ext', 'db_bench incline_press', 'hammer_curl incline_curl', 'kb_swing kb_swing_two'].map(x => x.split(' '))
+/** 那次真正站住的重量：做够次数的里面最重的；都没做够就看最轻的。 */
+const worked = s => { const l = s.sets.filter(z => z.w > 0), ok = l.filter(z => z.r >= (s.base || 0)); return ok.length ? Math.max(...ok.map(z => z.w)) : Math.min(...l.map(z => z.w)) }
+/**
+ * 没练过的动作从多重开始：看同类动作近两个月用的重量是起步的几倍，停过的照样往下退，取最小的那个。没有可参考的给 null。
+ * 比起步强的再往轻里放；flat 是正歇着、刚回来、那儿不舒服过，只从起步重量开始。
+ */
+function guess(e, p, k, now, flat) {
   const start = START[e.id] ?? 0, near = []
   for (const x of start > 0 ? PEERS.find(g => g.includes(e.id)) || [] : []) {
-    const s = x === e.id ? null : p.of(x, k).filter(s => !s.easy && k - s.day <= 60 && s.sets.some(z => z.w > 0)).pop()
-    if (s) near.push(bulkOf(s.sets.filter(z => z.w > 0)).w / START[x] * ease(p.idle(p.lifted, s.day, k), k - s.day))
+    const s = x === e.id ? null : p.of(x, k).filter(s => !s.easy && s.sets.some(z => z.w > 0)).pop()
+    if (s && now - s.day <= 60) near.push(Math.min(2, worked(s) / START[x]) * ease(p.idle(p.lifted, s.day, now), now - s.day))
   }
-  const q = Math.min(2, ...near)
-  return !near.length || q === 1 || easy && q > 1 ? start : q < 1 ? Math.min(start, under(e, start * q)) : Math.max(start, under(e, start * q * .8))
+  if (!near.length) return null
+  const q = Math.min(...near)
+  return q < .999 ? Math.min(start, under(e, start * q)) : flat ? start : Math.max(start, under(e, start * q * .8))
 }
 /** 组数最多的那个重量，一样多就取先出现的。 */
 function bulkOf(sets) { const m = new Map(); for (const s of sets) m.set(s.w, (m.get(s.w) || 0) + 1); let b = null; for (const [w, n] of m) if (!b || n > b.n) b = { w, n }; return b }
@@ -331,7 +337,7 @@ const least = sets => Math.min(...sets.map(s => s.r))
 /**
  * 下次该用多重、做几次，全从做过的记录里推出来。id 是动作编号，或者 lib 里的那个对象。
  * 每组都做满才往上走；一档太大就先多做几下；同一个重量两次都没长进，就退一步再来。
- * when 可以是日期，或 {date, now, target, sets, hold}：hold 是这次先不加；target、sets 是当天卡片上写的，不给就照每周安排、再照动作自己的。
+ * when 可以是日期，或 {date, now, target, sets, hold, easy}：hold 是这次先不加；easy 是那天特意放轻；target、sets 是当天卡片上写的，不给就照每周安排、再照动作自己的。
  * date 当天的记录不算在内，练到一半数字不会变。weight 是 null 就是不用记重量。
  * why：first 头一回、keep 照旧、up 加重、more 多做几下、trade 换重一档先少做几下、drop 退一步、again 回到原来的重量、back 停练回来、easy 减量周、hard 上次觉得吃力所以不加。
  */
@@ -346,8 +352,13 @@ export function suggest(id, state, when = {}) {
     : ex.weighted ? lift(ex, goal, n, p, kg, easy, ever.map(s => s.day))
     : grows(ex, goal) ? hold(ex, goal, n, p, all, easy)
     : { weight: null, target: goal, why: 'keep' }
-  // 刚开始练的、或者会压到要小心的地方的，头一回从八折起步；之后照常加。
-  if (r.why === 'first' && r.weight > 0 && (p.level === 'new' || (ex.load || []).some(j => state.about?.care?.includes(j)))) r.weight = Math.min(r.weight, under(ex, r.weight * .8))
+  // 头一回：有同类动作可参考的照着来；没有的，刚开始练的、或者会压到要小心的地方的，从八折起步。之后照常加。
+  if (r.why === 'first' && r.weight > 0) {
+    const load = ex.load || [], sore = (state.aches || []).some(a => num(a.date) <= k && num(a.date) >= k - 14 && a.at?.some(j => load.includes(j)))
+    const like = guess(ex, p, k, n, easy || o.easy || o.hold || sore || p.back(k, num(o.now || today())))
+    if (like != null) r.weight = like
+    else if (p.level === 'new' || load.some(j => state.about?.care?.includes(j))) r.weight = Math.min(r.weight, under(ex, r.weight * .8))
+  }
   // 上次练完说吃力（减量周里说的也算）：这次先不加，照上次真正做到的来，不会比平常练的更重。
   const last = ex.weighted ? kg[kg.length - 1] : all[all.length - 1]
   if (last && (o.hold || last.hard || ever[ever.length - 1].hard) && (['up', 'more', 'trade', 'again'].includes(r.why) || r.weight > r.now + .01)) {
@@ -389,7 +400,7 @@ function swing(e, goal, sets, k, p, all, easy) {
 
 function lift(e, goal, k, p, all, easy, on) {
   const start = START[e.id] ?? 0
-  if (!all.length) return { weight: guess(e, p, k, easy), target: goal, why: 'first' }
+  if (!all.length) return { weight: start, target: goal, why: 'first' }
   const meters = metricOf(e) === 'meters', inc = meters ? 5 : goal >= 10 ? 2 : 1
   const cap = Math.floor((goal * 3 + 1) / 2), low = Math.ceil(goal * .6), half = Math.floor((goal + 1) / 2)
   /** 到 b 那天，这个动作隔了多久没碰；减量周里练的也算碰过。 */

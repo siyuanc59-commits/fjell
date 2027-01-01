@@ -3,7 +3,7 @@
 // state.order = { 'a|b':[{d,f}] }：两个动作编号按字母排好；d 是被编排的那天，f 是那天拖到前面的那个。
 // 连着两天都把同一个拖到前面，就记住；记住以后再连着两天拖回去，就忘掉。
 import {TEMPLATE} from './logic.js';
-import {drill} from './ways.js';
+import {HARD,drill} from './ways.js';
 
 const KEEP=20,HEAVY=new Set(['squat','deadlift']),SPRINT=new Set(['rower_interval','ski_interval','assault_bike','sled_push']),TIRES=new Set(['quads','glutes','hamstrings','calves','lower_back','abs','obliques']);
 const key=(a,b)=>a<b?a+'|'+b:b+'|'+a,day=/^\d{4}-\d\d-\d\d$/;
@@ -13,7 +13,9 @@ export function cleanOrder(x,lib){const o={};for(const[k,l]of Object.entries(x&&
 
 /** 在 d 那天把 from 位置的卡片拖到 to：它和越过的每个动作各记一笔；同一天再翻回去，就当没拖过。 */
 export function dragged(order,items,from,to,d){const o={...order},x=items[from].ex,up=to<from;
-  for(const y of new Set(items.slice(Math.min(from,to),Math.max(from,to)+1).map(i=>i.ex)))if(y!==x){
+  // 一天里排了两张一样的，说不清谁先谁后，不算。
+  const one=e=>items.filter(i=>i.ex===e).length===1;if(!one(x))return o;
+  for(const y of new Set(items.slice(Math.min(from,to),Math.max(from,to)+1).map(i=>i.ex)))if(y!==x&&one(y)){
     const k=key(x,y),l=o[k]||[],f=up?x:y,had=l.find(e=>e.d===d&&e.f!==f);
     o[k]=had?l.filter(e=>e!==had):[...l.filter(e=>e.d!==d),{d,f}].slice(-KEEP);if(!o[k].length)delete o[k]}
   return o}
@@ -24,7 +26,7 @@ export function first(l){let on=null,f=null,n=0;for(const e of l||[]){if(e.f===o
 /** 换了“先做有氧”，以前拖有氧记下的就不算了。 */
 export const forgetCardio=(order,lib)=>Object.fromEntries(Object.entries(order||{}).filter(([k])=>!k.split('|').some(i=>lib[i]?.equip==='有氧')));
 
-const tires=e=>!drill(e)&&(e.equip==='有氧'||[...e.primary,...(e.secondary||[])].some(m=>TIRES.has(m))||(e.load||[]).some(j=>j==='back'||j==='knee'));
+const tires=e=>!drill(e)&&(e.equip==='有氧'||HARD.has(e.id)||[...e.primary,...(e.secondary||[])].some(m=>TIRES.has(m))||(e.load||[]).some(j=>j==='back'||j==='knee'));
 const calm=x=>(x.note||'').startsWith('慢慢来');
 /** 新的先后不能把腿腰练累了再去蹲、去拉，也不能把收尾的慢骑挪到冲刺前面。was 是原来的先后。 */
 function safe(now,was,lib){return now.every((h,i)=>{const a=was.slice(0,was.indexOf(h));
@@ -35,7 +37,7 @@ export function arrange(items,order,lib,own){
   const on=Object.entries(order||{}).map(([k,l])=>[k.split('|'),first(l),l.at(-1).d]).filter(x=>x[1]).sort((a,b)=>a[2]<b[2]?-1:a[2]>b[2]?1:0);
   if(own?.fixed||!on.length)return items;let l=items;
   const move=(x,y,after)=>{const r=l.filter(i=>i!==x);r.splice(r.indexOf(y)+(after?1:0),0,x);return r};
-  for(const[[a,b],f]of on){const x=l.find(i=>i.ex===f),y=l.find(i=>i.ex===(f===a?b:a));if(!x||!y||l.indexOf(x)<l.indexOf(y))continue;
+  for(const[[a,b],f]of on){if(l.filter(i=>i.ex===a||i.ex===b).length!==2)continue;const x=l.find(i=>i.ex===f),y=l.find(i=>i.ex===(f===a?b:a));if(!x||!y||l.indexOf(x)<l.indexOf(y))continue;
     l=[move(x,y),move(y,x,true)].find(n=>safe(n,items,lib))||l}
   return l}
 

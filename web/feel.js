@@ -7,6 +7,7 @@ export const FEELS=['轻松','刚好','有点累','太累了'];
 export const REPLY=['真不错，保持住','刚刚好，就这样练','辛苦了，今晚早点睡','辛苦了，下次轻一点'];
 const ASK_DAYS=28,MAIN=new Set(('deadlift squat bench smith_squat leg_press goblet_squat db_rdl pull_through hip_thrust glute_drive seated_row cable_row_standing db_row incline_row lat_pulldown kneeling_pulldown ' +
   'chest_press db_bench incline_press shoulder_press db_shoulder').split(' '));
+const SPRINT=new Set(['rower_interval','ski_interval','assault_bike']);
 const day=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5},between=(a,b)=>day(b)-day(a);
 /** 正经练过的日子，从早到晚。只拉伸、只热身的不算。 */
 const trained=(st,lib)=>Object.keys(st.logs).filter(d=>st.logs[d].items.some(i=>lib[i.ex]&&!drill(lib[i.ex])&&i.sets.some(s=>s.done))).sort();
@@ -35,10 +36,10 @@ export function adjust(st,d,{lib,plan,status,now}){const none={less:false,more:n
   const one=p.items.filter(i=>lift(lib[i.ex])).slice(0,2).find(i=>!i.easy&&!['up','more','trade'].includes(suggest(lib[i.ex],st,{date:d,now,target:i.target,sets:i.sets}).why));
   return{less:false,more:one?.uid??null}}
 
-/** 调过以后做几组。已经因为别的原因减过的（减量周、刚回来、头一个礼拜、特意放轻、不舒服）不再减；最少留两组。 */
-export function setsFor(i,{less,more},{lib,low,green,sore}){const e=lib[i.ex];
-  if(sore)return Math.max(1,i.sets-(i.sets>1?1:0));
-  if(less&&!low&&!i.easy&&!drill(e)&&!(green&&lift(e))&&i.sets>2)return i.sets-1;
+/** 调过以后做几组。一次最多少一组：已经因为别的原因减过的（减量周、刚回来、头一个礼拜、特意放轻、要小心的地方、不舒服）不再减；最少留两组。 */
+export function setsFor(i,{less,more},{lib,low,green,sore}){const e=lib[i.ex],cut=low||i.easy||i.cut||drill(e)||green&&lift(e);
+  if(sore)return cut||e.metric==='minutes'?i.sets:Math.min(i.sets,SPRINT.has(i.ex)?5:Math.max(i.sets-1,2));
+  if(less&&!cut&&i.sets>2)return i.sets-1;
   return i.sets+(more&&more===i.uid&&!i.easy&&lift(e)?1:0)}
 
 /** 往前数，连着练了几天。 */
